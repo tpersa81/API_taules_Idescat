@@ -6654,7 +6654,7 @@ async function renderVizPanel(){
      '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Per intervals</option>' +
    '</select></label>' +
-   '<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"'+(mapScale==="continuous"?' disabled':'')+'></label>':'')+
+   (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>':''):'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
    (hasMetric?'<label>Unitats<select id="vizUnit">'+
