@@ -6470,7 +6470,7 @@ async function renderVizPanel(){
  if(status)status.textContent="Carregant visualització…";
  var chartLoading=$("vizChart");
  if(chartLoading)chartLoading.innerHTML='<div class="empty viz-loading">Carregant visualització…</div>';
- if(!state.viz)state.viz={type:"cmap",palette:"blues",unit:"percent",unitFactor:100,useDen:true,numFilters:{},denFilters:{}};
+ if(!state.viz)state.viz={type:"cmap",palette:"blues",unit:"percent",unitFactor:100,useDen:true,numFilters:{},denFilters:{},mapIntervals:5};
 
  function paletteBase(name){
   return ({blues:"#08306b",greens:"#00441b",oranges:"#7f2704",purples:"#3f007d",reds:"#67000d"})[name]||"#08306b";
@@ -6489,6 +6489,60 @@ async function renderVizPanel(){
   return arr[i];
  }
  /** Color de referència Catalunya: sempre contrast fort amb la paleta. */
+ function paletteHex(name){
+  var bases={
+   blues:["#f7fbff","#c6dbef","#6baed6","#2171b5","#08306b"],
+   greens:["#f7fcf5","#c7e9c0","#74c476","#238b45","#00441b"],
+   oranges:["#fff5eb","#fdd0a2","#fd8d3c","#d94801","#7f2704"],
+   purples:["#fcfbfd","#dadaeb","#9e9ac8","#6a51a3","#3f007d"],
+   reds:["#fff5f0","#fcbba1","#fb6a4a","#cb181d","#67000d"]
+  };
+  return bases[name]||bases.blues;
+ }
+ function hexToRgb(hex){
+  var h=String(hex).replace("#","");
+  return {r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16)};
+ }
+ function rgbHex(r,g,b){
+  function h(x){var s=Math.max(0,Math.min(255,Math.round(x))).toString(16);return s.length<2?"0"+s:s}
+  return "#"+h(r)+h(g)+h(b);
+ }
+ function paletteDiscrete(name,n){
+  n=Math.max(2,Math.min(20,Number(n)||5));
+  var base=paletteHex(name),out=[];
+  for(var i=0;i<n;i++){
+   var t=n===1?0:i/(n-1);
+   var p=t*(base.length-1),k=Math.min(base.length-2,Math.floor(p)),f=p-k;
+   var a=hexToRgb(base[k]),b=hexToRgb(base[k+1]);
+   out.push(rgbHex(a.r+(b.r-a.r)*f,a.g+(b.g-a.g)*f,a.b+(b.b-a.b)*f));
+  }
+  return out;
+ }
+ function cmapGrouped(builtObj,palette,n){
+  n=Math.max(2,Math.min(20,Number(n)||5));
+  var vals=(builtObj.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite);
+  if(!vals.length)return null;
+  var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+  var colors=paletteDiscrete(palette,n),labels=[],data=[];
+  if(min===max){
+   labels.push(Number(min).toLocaleString("ca-ES",{maximumFractionDigits:builtObj.unitFactor===1?2:1})+(builtObj.unitSymbol||""));
+   data=(builtObj.mapData||[]).map(function(d){return{id:d.id,val:d.val,group:1}});
+   return {data:data,grouped:{label:labels,color:colors.slice(0,1)},range:[min,max]};
+  }
+  for(var i=0;i<n;i++){
+   var lo=min+(max-min)*i/n,hi=i===n-1?max:min+(max-min)*(i+1)/n;
+   var dec=builtObj.unitFactor===1?2:1;
+   var lop=lo.toLocaleString("ca-ES",{maximumFractionDigits:dec});
+   var hip=hi.toLocaleString("ca-ES",{maximumFractionDigits:dec});
+   labels.push((i===n-1?"":"")+lop+" – "+hip+(builtObj.unitSymbol||""));
+  }
+  data=(builtObj.mapData||[]).map(function(d){
+   var v=Number(d.val),g=Math.floor((v-min)/(max-min)*n);
+   if(g<0)g=0;if(g>=n)g=n-1;
+   return {id:d.id,val:d.val,group:g+1};
+  });
+  return {data:data,grouped:{label:labels,color:colors},range:[min,max]};
+ }
  function refBarColor(palette){
   // neutre fosc + el mapa/ranking el distingeixen per patró
   if(palette==="reds"||palette==="oranges")return "#0f172a";
@@ -6513,7 +6567,8 @@ async function renderVizPanel(){
    unitFactor:unitEl&&unitEl.value?(unitEl.value==="permil"?1000:(unitEl.value==="percent"?100:1)):(state.viz.unitFactor||100),
    useDen:metricDims.length>0,
    numFilters:numFilters,
-   denFilters:denFilters
+   denFilters:denFilters,
+   mapIntervals:Number($("vizIntervals")&&$("vizIntervals").value)||Number(state.viz.mapIntervals)||5
   };
  }
 
@@ -6528,7 +6583,8 @@ async function renderVizPanel(){
    denFilters:state.viz.denFilters||{},
    useDen:hasMetricInfo?hasMetric:(state.viz.useDen!==false),
    unit:unit,
-   unitFactor:unitFactor
+   unitFactor:unitFactor,
+   mapIntervals:Number(state.viz.mapIntervals)||5
   };
  }
 
@@ -6586,6 +6642,7 @@ async function renderVizPanel(){
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
+   '<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>'+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
    (hasMetric?'<label>Unitats<select id="vizUnit">'+
@@ -6875,6 +6932,7 @@ function drawLineHtml(builtObj,palette){
   state.viz.unit=ctrl.unit;
   state.viz.unitFactor=ctrl.unitFactor;
   state.viz.useDen=ctrl.useDen;
+  state.viz.mapIntervals=Math.max(2,Math.min(20,Number(ctrl.mapIntervals)||5));
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
 
@@ -6947,6 +7005,7 @@ function drawLineHtml(builtObj,palette){
    }
   }catch(e){}
 
+  var groupedCmap=cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5);
   var payload={
    id:"vizChart",lang:"ca",
    title:built.metricTitle,
@@ -6958,6 +7017,7 @@ function drawLineHtml(builtObj,palette){
    legend:true,type:"cmap",by:mapBy,fixed:[920,720],
    data:built.mapData.map(function(d){return{id:d.id,val:d.val}})
   };
+  if(groupedCmap){payload.data=groupedCmap.data;payload.grouped=groupedCmap.grouped;payload.range=groupedCmap.range;}
   try{
    if(window.VisualJS&&VisualJS.container)delete VisualJS.container.vizChart;
    if(window.VisualJS)VisualJS.show=true;
@@ -6971,7 +7031,7 @@ function drawLineHtml(builtObj,palette){
  }
 
  function bindControls(){
-  ["vizType","vizPeriod","vizUnit","vizPalette"].forEach(function(id){
+  ["vizType","vizPeriod","vizUnit","vizPalette","vizIntervals"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
   (built.metricDims||[]).forEach(function(d){
