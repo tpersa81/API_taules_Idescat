@@ -6108,10 +6108,15 @@ function vizBuildComarcaShare(ds,opts){
 
  var numFilters=opts.numFilters&&typeof opts.numFilters==="object"?Object.assign({},opts.numFilters):{};
  var denFilters=opts.denFilters&&typeof opts.denFilters==="object"?Object.assign({},opts.denFilters):null;
- var isPercent=vizDetectPercent(ds,det,fixedDims);
- var useDen=!isPercent;
- if(opts.useDen===false)useDen=false;
- if(opts.forceDen===true)useDen=true;
+ var unit=opts.unit||"percent";
+ var unitFactor=Number(opts.unitFactor);
+ if(unit!=="units"&&unit!=="percent"&&unit!=="permil")unit="percent";
+ if(unit==="units")unitFactor=1;
+ else if(unit==="percent")unitFactor=100;
+ else if(unit==="permil")unitFactor=1000;
+ if(!Number.isFinite(unitFactor))unitFactor=100;
+ var isPercent=false;
+ var useDen=true;
 
  // aplicar fixos
  fixedDims.forEach(function(f){
@@ -6133,7 +6138,11 @@ function vizBuildComarcaShare(ds,opts){
    denFilters:useDen?denFilters:null,
    useDen:useDen,
    metricTitle:"",
-   isPercent:!!isPercent,
+   unit:unit,
+   unitFactor:unitFactor,
+   unitSymbol:unit==="percent"?"%":(unit==="permil"?"‰":""),
+   unitLabel:unit==="permil"?"Tant per mil (‰)":(unit==="units"?"Unitats":"Tant per cent (%)"),
+   isPercent:false,
    mapData:[],rankData:[],data:[],
    geoDim:det.geoDim,geoLevel:geoLevel,
    supportsMap:geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at",
@@ -6201,7 +6210,7 @@ function vizBuildComarcaShare(ds,opts){
   var val=null;
   if(useDen){
    if(o.num==null||o.den==null||!o.den){skipped++;return}
-   val=100*o.num/o.den;
+   val=unitFactor*o.num/o.den;
   }else{
    if(o.num==null){skipped++;return}
    val=o.num;
@@ -6229,7 +6238,11 @@ function vizBuildComarcaShare(ds,opts){
   denFilters:useDen?denFilters:null,
   useDen:useDen,
   denCode:useDen?"1":null,
-  isPercent:!!isPercent,
+  unit:unit,
+  unitFactor:unitFactor,
+  unitSymbol:unit==="percent"?"%":(unit==="permil"?"‰":""),
+  unitLabel:unit==="permil"?"Tant per mil (‰)":(unit==="units"?"Unitats":"Tant per cent (%)"),
+  isPercent:false,
   metricTitle:metricTitle,
   geoDim:det.geoDim,
   geoLevel:geoLevel,
@@ -6454,7 +6467,7 @@ async function renderVizPanel(){
  if(status)status.textContent="Carregant visualització…";
  var chartLoading=$("vizChart");
  if(chartLoading)chartLoading.innerHTML='<div class="empty viz-loading">Carregant visualització…</div>';
- if(!state.viz)state.viz={type:"cmap",palette:"blues",useDen:true,numFilters:{},denFilters:{}};
+ if(!state.viz)state.viz={type:"cmap",palette:"blues",unit:"percent",unitFactor:100,useDen:true,numFilters:{},denFilters:{}};
 
  function paletteBase(name){
   return ({blues:"#08306b",greens:"#00441b",oranges:"#7f2704",purples:"#3f007d",reds:"#67000d"})[name]||"#08306b";
@@ -6481,7 +6494,7 @@ async function renderVizPanel(){
  }
 
  function readControls(){
-  var typeEl=$("vizType"),perEl=$("vizPeriod"),palEl=$("vizPalette");
+  var typeEl=$("vizType"),perEl=$("vizPeriod"),unitEl=$("vizUnit"),palEl=$("vizPalette");
   var numFilters={},denFilters={};
   var metricDims=(state.viz&&state.viz._metricDims)||[];
   metricDims.forEach(function(d){
@@ -6493,19 +6506,24 @@ async function renderVizPanel(){
    type:typeEl&&typeEl.value?typeEl.value:(state.viz.type||"cmap"),
    periodCode:perEl?perEl.value:state.viz.periodCode,
    palette:palEl&&palEl.value?palEl.value:(state.viz.palette||"blues"),
-   useDen:!(state.viz&&state.viz._isPercent),
+   unit:unitEl&&unitEl.value?unitEl.value:(state.viz.unit||"percent"),
+   unitFactor:unitEl&&unitEl.value?(unitEl.value==="permil"?1000:(unitEl.value==="percent"?100:1)):(state.viz.unitFactor||100),
+   useDen:true,
    numFilters:numFilters,
    denFilters:denFilters
   };
  }
 
  function buildOptsFromState(){
-  var isPct=!!(state.viz&&state.viz._isPercent);
+  var unit=state.viz&&state.viz.unit||"percent";
+  var unitFactor=unit==="permil"?1000:(unit==="percent"?100:1);
   return {
    periodCode:state.viz.periodCode,
    numFilters:state.viz.numFilters||{},
-   denFilters:isPct?null:(state.viz.denFilters||{}),
-   useDen:!isPct
+   denFilters:state.viz.denFilters||{},
+   useDen:true,
+   unit:unit,
+   unitFactor:unitFactor
   };
  }
 
@@ -6518,7 +6536,9 @@ async function renderVizPanel(){
  }
  state.viz.periodCode=built.periodCode;
  state.viz._metricDims=built.metricDims||[];
- state.viz._isPercent=!!built.isPercent;
+ state.viz.unit=built.unit||state.viz.unit||"percent";
+ state.viz.unitFactor=built.unitFactor||100;
+ state.viz._isPercent=false;
  if(built.numFilters)state.viz.numFilters=built.numFilters;
  if(built.denFilters)state.viz.denFilters=built.denFilters;
 
@@ -6528,6 +6548,7 @@ async function renderVizPanel(){
   }).join("");
   var type=state.viz.type||"cmap";
   var pal=state.viz.palette||"blues";
+  var unit=state.viz.unit||"percent";
   var numBlock="",denBlock="";
   (built.metricDims||[]).forEach(function(d){
    var cats=vizCats(d);
@@ -6558,8 +6579,13 @@ async function renderVizPanel(){
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
+   '<label>Unitats<select id="vizUnit">'+
+     '<option value="units"'+(unit==="units"?" selected":"")+ '>Unitats</option>'+
+     '<option value="percent"'+(unit==="percent"?" selected":"")+ '>Tant per cent (%)</option>'+
+     '<option value="permil"'+(unit==="permil"?" selected":"")+ '>Tant per mil (‰)</option>'+
+   '</select></label>'+
    '<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>'+
-   (built.isPercent?'':('<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>'))+
+   '<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>'+
    '<label>Paleta<select id="vizPalette">'+
      '<option value="blues"'+(pal==="blues"?' selected':'')+'>Blaus</option>'+
      '<option value="greens"'+(pal==="greens"?' selected':'')+'>Verds</option>'+
@@ -6700,9 +6726,9 @@ async function renderVizPanel(){
   rows.forEach(function(r){if(r.val>max)max=r.val});
   if(!(max>0))max=1;
   // Ranking (i %): escala fixa 0–100. Valors absoluts al gràfic de barres: 0–max.
-  var isPct=!!(built.useDen||built.isPercent);
-  var scaleMax=isPct?100:max;
-  if(mode==="rank")scaleMax=100;
+  var unitSymbol=built.unitSymbol||"";
+  var scaleMax=built.unitFactor===1000?1000:(built.unitFactor===100?100:max);
+  if(mode==="rank"&&built.unitFactor===1)scaleMax=max;
   if(scaleMax<=0)scaleMax=1;
 
   if(mode==="bar"){
@@ -6713,7 +6739,7 @@ async function renderVizPanel(){
     var ratio=Math.max(0,Math.min(1,r.val/scaleMax));
     var px=Math.max(2,Math.round(220*ratio));
     var col=r.isRef?refBarColor(palette):paletteFill(palette,ratio);
-    var unit=isPct?"%":"";
+    var unit=unitSymbol;
     var lab=String(r.label||r.id||"");
     if(lab.length>14)lab=lab.slice(0,13)+"…";
     h+='<div class="viz-bar-col'+(r.isRef?" viz-rank-ref":"")+'" title="'+esc(String(r.label||r.id))+': '+Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1})+unit+'">';
@@ -6722,7 +6748,7 @@ async function renderVizPanel(){
     h+='<div class="viz-bar-lab">'+esc(lab)+'</div>';
     h+='</div>';
    });
-   h+='</div><div class="viz-rank-foot">Catalunya com a referència (contrast) · escala 0–'+scaleMax.toLocaleString("ca-ES")+(isPct?"%":"")+'</div></div>';
+   h+='</div><div class="viz-rank-foot">Catalunya com a referència (contrast) · escala 0–'+scaleMax.toLocaleString("ca-ES")+unitSymbol+'</div></div>';
    el.innerHTML=h;
    return;
   }
@@ -6755,7 +6781,9 @@ function drawLineHtml(builtObj,palette){
    periodCode:lastCode,
    numFilters:builtObj.numFilters,
    denFilters:builtObj.denFilters,
-   useDen:true
+   useDen:true,
+   unit:builtObj.unit,
+   unitFactor:builtObj.unitFactor
   });
   if(lastBuilt&&lastBuilt.rankData){
    lastBuilt.rankData.forEach(function(r){
@@ -6773,7 +6801,9 @@ function drawLineHtml(builtObj,palette){
      periodCode:p.code,
      numFilters:builtObj.numFilters,
      denFilters:builtObj.denFilters,
-     useDen:true
+     useDen:true,
+     unit:builtObj.unit,
+     unitFactor:builtObj.unitFactor
     });
     var row=(b.rankData||[]).find(function(r){return String(r.id)===String(id)});
     if(row){label=row.label;points.push({x:p.label,y:row.val,code:p.code})}
@@ -6835,6 +6865,8 @@ function drawLineHtml(builtObj,palette){
   state.viz.type=ctrl.type;
   state.viz.periodCode=ctrl.periodCode;
   state.viz.palette=ctrl.palette;
+  state.viz.unit=ctrl.unit;
+  state.viz.unitFactor=ctrl.unitFactor;
   state.viz.useDen=true;
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
@@ -6842,8 +6874,10 @@ function drawLineHtml(builtObj,palette){
   built=vizBuildComarcaShare(state.lastData,{
    periodCode:ctrl.periodCode,
    numFilters:ctrl.numFilters,
-   denFilters:(state.viz&&state.viz._isPercent)?null:ctrl.denFilters,
-   useDen:!(state.viz&&state.viz._isPercent)
+   denFilters:ctrl.denFilters,
+   useDen:true,
+   unit:ctrl.unit,
+   unitFactor:ctrl.unitFactor
   });
   state.viz._isPercent=!!built.isPercent;
   if(built.error){if(status)status.textContent=built.error;return}
@@ -6863,8 +6897,9 @@ function drawLineHtml(builtObj,palette){
 
   state.viz._lastMetricTitle=built.metricTitle;
   state.viz._lastPeriodLabel=built.periodLabel;
+  state.viz._lastUnitLabel=built.unitLabel||"";
   if(status){
-   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+built.n+" unitats"+
+   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+built.n+" unitats · "+(built.unitLabel||"")+
     (built.skipped?" · "+built.skipped+" sense dades":"")+
     (ctrl.type==="cmap"?" · mapa "+(vizResolveMapBy(vizPeriodYear(built.periodLabel,built.periodCode),built.geoLevel)||built.geoLevel):"");
   }
@@ -6911,8 +6946,8 @@ function drawLineHtml(builtObj,palette){
    geo:"Catalunya",
    time:String(built.periodLabel||""),
    footer:[vizTableTitle(),"Idescat Visual"],
-   dec:(built.useDen||built.isPercent)?1:0,
-   unit:{symbol:(built.useDen||built.isPercent)?"%":"",position:"end"},
+   dec:built.unitFactor===1?2:1,
+   unit:{symbol:built.unitSymbol||"",position:"end"},
    legend:true,type:"cmap",by:mapBy,fixed:[920,720],
    data:built.mapData.map(function(d){return{id:d.id,val:d.val}})
   };
@@ -6929,7 +6964,7 @@ function drawLineHtml(builtObj,palette){
  }
 
  function bindControls(){
-  ["vizType","vizPeriod","vizPalette"].forEach(function(id){
+  ["vizType","vizPeriod","vizUnit","vizPalette"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
   (built.metricDims||[]).forEach(function(d){
