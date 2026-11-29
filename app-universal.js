@@ -7014,6 +7014,53 @@ function drawLineHtml(builtObj,palette){
   }catch(e){}
 
   var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5):null;
+  function drawCmapLegend(){
+   var root=$("vizChart");
+   if(!root)return;
+   var old=root.querySelector(".viz-cmap-legend");
+   if(old)old.remove();
+   var box=document.createElement("div");
+   box.className="viz-cmap-legend";
+   box.style.cssText="margin:8px 12px 12px;font:12px Arial,sans-serif;color:#334155;";
+   if(groupedCmap){
+    var title=document.createElement("div");
+    title.textContent="Intervals";
+    title.style.cssText="font-weight:600;margin-bottom:5px;";
+    box.appendChild(title);
+    var row=document.createElement("div");
+    row.style.cssText="display:flex;flex-wrap:wrap;gap:6px 12px;";
+    groupedCmap.grouped.label.forEach(function(label,i){
+     var item=document.createElement("span");
+     item.style.cssText="display:inline-flex;align-items:center;gap:4px;";
+     var sw=document.createElement("span");
+     sw.style.cssText="display:inline-block;width:14px;height:14px;border:1px solid #ccc;background:"+groupedCmap.grouped.color[i]+";";
+     item.appendChild(sw);
+     var tx=document.createElement("span");
+     tx.textContent=label;
+     item.appendChild(tx);
+     row.appendChild(item);
+    });
+    box.appendChild(row);
+   }else{
+    var vals=(built.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite);
+    if(!vals.length)return;
+    var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+    var title=document.createElement("div");
+    title.textContent="Escala";
+    title.style.cssText="font-weight:600;margin-bottom:5px;";
+    box.appendChild(title);
+    var grad=document.createElement("div");
+    grad.style.cssText="height:14px;width:min(520px,70vw);border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5).join(",")+");";
+    box.appendChild(grad);
+    var labels=document.createElement("div");
+    labels.style.cssText="display:flex;justify-content:space-between;width:min(520px,70vw);";
+    var a=document.createElement("span"),b=document.createElement("span");
+    a.textContent=Number(min).toLocaleString("ca-ES",{maximumFractionDigits:built.unitFactor===1?2:1})+(built.unitSymbol||"");
+    b.textContent=Number(max).toLocaleString("ca-ES",{maximumFractionDigits:built.unitFactor===1?2:1})+(built.unitSymbol||"");
+    labels.appendChild(a);labels.appendChild(b);box.appendChild(labels);
+   }
+   root.appendChild(box);
+  }
   var payload={
    id:"vizChart",lang:"ca",
    title:built.metricTitle,
@@ -7022,10 +7069,11 @@ function drawLineHtml(builtObj,palette){
    footer:[vizTableTitle(),"Idescat Visual"],
    dec:built.unitFactor===1?2:1,
    unit:{symbol:built.unitSymbol||"",position:"end"},
-   legend:true,type:"cmap",by:mapBy,fixed:[920,720],
+   legend:false,type:"cmap",by:mapBy,fixed:[920,720],
    data:built.mapData.map(function(d){return{id:d.id,val:d.val}})
   };
   if(groupedCmap){payload.data=groupedCmap.data;payload.grouped=groupedCmap.grouped;payload.range=groupedCmap.range;}
+  payload.callback=function(){drawCmapLegend()};
   try{
    if(window.VisualJS&&VisualJS.container)delete VisualJS.container.vizChart;
    if(window.VisualJS)VisualJS.show=true;
@@ -7036,6 +7084,7 @@ function drawLineHtml(builtObj,palette){
    if(status)status.textContent="Error en dibuixar: "+(e&&e.message?e.message:String(e));
    console.error(e,payload);
   }
+
  }
 
  function bindControls(){
