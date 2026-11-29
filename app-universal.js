@@ -7033,7 +7033,7 @@ function drawLineHtml(builtObj,palette){
      var item=document.createElement("span");
      item.style.cssText="display:inline-flex;align-items:center;gap:4px;";
      var sw=document.createElement("span");
-     sw.style.cssText="display:inline-block;width:14px;height:14px;min-width:14px;border:1px solid #999;background-color:"+String(groupedCmap.grouped.color[i])+";";
+     sw.style.cssText="display:inline-block;width:14px;height:14px;min-width:14px;min-height:14px;box-sizing:border-box;border:1px solid #666;background:"+String(groupedCmap.grouped.color[i])+" !important;background-color:"+String(groupedCmap.grouped.color[i])+" !important;";
      item.appendChild(sw);
      var tx=document.createElement("span");
      tx.textContent=label;
@@ -7074,6 +7074,8 @@ function drawLineHtml(builtObj,palette){
   };
   if(groupedCmap){payload.data=groupedCmap.data;payload.grouped=groupedCmap.grouped;payload.range=groupedCmap.range;}
   payload.callback=function(){drawCmapLegend()};
+  setTimeout(function(){drawCmapLegend()},100);
+  setTimeout(function(){drawCmapLegend()},500);
   try{
    if(window.VisualJS&&VisualJS.container)delete VisualJS.container.vizChart;
    if(window.VisualJS)VisualJS.show=true;
@@ -7088,9 +7090,15 @@ function drawLineHtml(builtObj,palette){
  }
 
  function bindControls(){
-  ["vizType","vizPeriod","vizUnit","vizPalette","vizMapScale","vizIntervals"].forEach(function(id){
+  ["vizType","vizPeriod","vizUnit","vizPalette","vizIntervals"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
+  var mapScaleEl=$("vizMapScale");
+  if(mapScaleEl)mapScaleEl.onchange=function(){
+   var iv=$("vizIntervals");
+   if(iv)iv.disabled=mapScaleEl.value!=="intervals";
+   redraw();
+  };
   (built.metricDims||[]).forEach(function(d){
    var n=$("vizNum_"+d.id),dn=$("vizDen_"+d.id);
    if(n)n.onchange=function(){redraw()};
