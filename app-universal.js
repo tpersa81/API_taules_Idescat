@@ -6116,7 +6116,8 @@ function vizBuildComarcaShare(ds,opts){
  else if(unit==="permil")unitFactor=1000;
  if(!Number.isFinite(unitFactor))unitFactor=100;
  var isPercent=false;
- var useDen=true;
+ var useDen=metricDims.length>0;
+ if(!useDen){unit="units";unitFactor=1;}
 
  // aplicar fixos
  fixedDims.forEach(function(f){
@@ -6223,7 +6224,9 @@ function vizBuildComarcaShare(ds,opts){
  rankData.sort(function(a,b){return b.val-a.val});
  if(!mapData.length&&!rankData.length)return {error:"No s'han pogut calcular valors territorials amb la mètrica i el període seleccionats."};
 
- var metricTitle=vizMetricTitle(metricDims,numFilters,useDen?denFilters:null);
+ var metricTitle=metricDims.length
+  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null)
+  :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
  var supportsMap=geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at";
  return {
   mapData:mapData,
@@ -6508,20 +6511,21 @@ async function renderVizPanel(){
    palette:palEl&&palEl.value?palEl.value:(state.viz.palette||"blues"),
    unit:unitEl&&unitEl.value?unitEl.value:(state.viz.unit||"percent"),
    unitFactor:unitEl&&unitEl.value?(unitEl.value==="permil"?1000:(unitEl.value==="percent"?100:1)):(state.viz.unitFactor||100),
-   useDen:true,
+   useDen:metricDims.length>0,
    numFilters:numFilters,
    denFilters:denFilters
   };
  }
 
  function buildOptsFromState(){
-  var unit=state.viz&&state.viz.unit||"percent";
-  var unitFactor=unit==="permil"?1000:(unit==="percent"?100:1);
+  var hasMetric=!!(state.viz&&state.viz._metricDims&&state.viz._metricDims.length);
+  var unit=hasMetric?(state.viz&&state.viz.unit||"percent"):"units";
+  var unitFactor=hasMetric?(unit==="permil"?1000:(unit==="percent"?100:1)):1;
   return {
    periodCode:state.viz.periodCode,
    numFilters:state.viz.numFilters||{},
    denFilters:state.viz.denFilters||{},
-   useDen:true,
+   useDen:hasMetric,
    unit:unit,
    unitFactor:unitFactor
   };
@@ -6537,7 +6541,8 @@ async function renderVizPanel(){
  state.viz.periodCode=built.periodCode;
  state.viz._metricDims=built.metricDims||[];
  state.viz.unit=built.unit||state.viz.unit||"percent";
- state.viz.unitFactor=built.unitFactor||100;
+ state.viz.unitFactor=built.unitFactor||1;
+ state.viz.useDen=!!built.useDen;
  state.viz._isPercent=false;
  if(built.numFilters)state.viz.numFilters=built.numFilters;
  if(built.denFilters)state.viz.denFilters=built.denFilters;
@@ -6548,7 +6553,8 @@ async function renderVizPanel(){
   }).join("");
   var type=state.viz.type||"cmap";
   var pal=state.viz.palette||"blues";
-  var unit=state.viz.unit||"percent";
+  var hasMetric=!!(built.metricDims&&built.metricDims.length);
+  var unit=hasMetric?(state.viz.unit||"percent"):"units";
   var numBlock="",denBlock="";
   (built.metricDims||[]).forEach(function(d){
    var cats=vizCats(d);
@@ -6579,13 +6585,13 @@ async function renderVizPanel(){
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
-   '<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>'+
-   '<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>'+
-   '<label>Unitats<select id="vizUnit">'+
+   (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
+   (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
+   (hasMetric?'<label>Unitats<select id="vizUnit">'+
      '<option value="units"'+(unit==="units"?" selected":"")+ '>Unitats</option>'+
      '<option value="percent"'+(unit==="percent"?" selected":"")+ '>Tant per cent (%)</option>'+
      '<option value="permil"'+(unit==="permil"?" selected":"")+ '>Tant per mil (‰)</option>'+
-   '</select></label>'+
+   '</select></label>':'')+
    '<label>Paleta<select id="vizPalette">'+
      '<option value="blues"'+(pal==="blues"?' selected':'')+'>Blaus</option>'+
      '<option value="greens"'+(pal==="greens"?' selected':'')+'>Verds</option>'+
@@ -6763,7 +6769,7 @@ async function renderVizPanel(){
    h+='<div class="viz-rank-row'+(r.isRef?" viz-rank-ref":"")+'">';
    h+='<div class="viz-rank-lab"><span class="viz-rank-pos">'+(i+1)+'.</span> '+esc(r.label||r.id)+'</div>';
    h+='<div class="viz-rank-barwrap"><div class="viz-rank-bar" style="width:'+pct.toFixed(1)+'%;background:'+col+'"></div></div>';
-   h+='<div class="viz-rank-val">'+Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1,minimumFractionDigits:1})+(isPct?"%":"")+'</div>';
+   h+='<div class="viz-rank-val">'+Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1,minimumFractionDigits:1})+unitSymbol+'</div>';
    h+='</div>';
   });
   h+='</div><div class="viz-rank-foot">Catalunya com a referència (barra de contrast) · escala 0–100</div>';
@@ -6801,7 +6807,7 @@ function drawLineHtml(builtObj,palette){
      periodCode:p.code,
      numFilters:builtObj.numFilters,
      denFilters:builtObj.denFilters,
-     useDen:true,
+     useDen:builtObj.useDen,
      unit:builtObj.unit,
      unitFactor:builtObj.unitFactor
     });
@@ -6867,7 +6873,7 @@ function drawLineHtml(builtObj,palette){
   state.viz.palette=ctrl.palette;
   state.viz.unit=ctrl.unit;
   state.viz.unitFactor=ctrl.unitFactor;
-  state.viz.useDen=true;
+  state.viz.useDen=ctrl.useDen;
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
 
@@ -6875,7 +6881,7 @@ function drawLineHtml(builtObj,palette){
    periodCode:ctrl.periodCode,
    numFilters:ctrl.numFilters,
    denFilters:ctrl.denFilters,
-   useDen:true,
+   useDen:ctrl.useDen,
    unit:ctrl.unit,
    unitFactor:ctrl.unitFactor
   });
