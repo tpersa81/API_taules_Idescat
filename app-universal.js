@@ -7130,14 +7130,32 @@ function drawLineHtml(builtObj,palette){
   }
   var mapScaleEl=$("vizMapScale");
   if(mapScaleEl)mapScaleEl.onchange=function(){
+   // El control d'Intervals només existeix en mode «Per intervals».
+   // Cal reconstruir el panell perquè aparegui/desaparegui.
+   state.viz.mapScale=mapScaleEl.value==="intervals"?"intervals":"continuous";
    var iv=$("vizIntervals");
-   if(iv)iv.disabled=mapScaleEl.value!=="intervals";
-   redraw();
+   if(iv){
+    var n=Number(iv.value);
+    if(Number.isFinite(n))state.viz.mapIntervals=Math.trunc(n);
+   }
+   renderVizPanel();
   };
   (built.metricDims||[]).forEach(function(d){
    var n=$("vizNum_"+d.id),dn=$("vizDen_"+d.id);
    if(n)n.onchange=function(){redraw()};
-   if(dn)dn.onchange=function(){redraw()};
+   if(dn)dn.onchange=function(){
+    // El desplegable d'Unitats depèn que el denominador estigui complet.
+    // Per tant, quan canvia el denominador cal reconstruir els controls.
+    var ctrl=readControls();
+    state.viz.numFilters=ctrl.numFilters;
+    state.viz.denFilters=ctrl.denFilters;
+    state.viz.useDen=ctrl.useDen;
+    state.viz.unit=ctrl.unit;
+    state.viz.unitFactor=ctrl.unitFactor;
+    state.viz.mapScale=ctrl.mapScale;
+    state.viz.mapIntervals=ctrl.mapIntervals;
+    renderVizPanel();
+   };
   });
   var exp=$("vizExport");if(exp)exp.onclick=function(){exportChartImage()};
  }
