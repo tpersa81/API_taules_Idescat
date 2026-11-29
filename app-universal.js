@@ -1280,7 +1280,13 @@ function updateCells(){var n=1;state.filters.forEach(function(s){n*=s.size});var
  })();var tooMany=n>cellLimit;var bad=missing||tooMany;$("cellInfo").hidden=false;var icon=bad?"✕":"✓";var limitText=Number.isFinite(cellLimit)?cellLimit.toLocaleString("ca-ES"):"—";var msg=missing?"Cal seleccionar valors a totes les dimensions.":tooMany?"Cal filtrar la taula (màxim "+limitText+" cel·les)":"Es pot continuar."; $("cellInfo").innerHTML="<span class=\"status-icon "+(bad?"bad":"ok")+"\" aria-hidden=\"true\">"+icon+"</span> <strong>Nombre de cel·les de la taula filtrada:</strong> "+n.toLocaleString("ca-ES")+" · <span class=\""+(bad?"bad":"ok")+"\">"+msg+"</span>";document.querySelectorAll(".filter").forEach(function(x){x.querySelector(".selected-count").textContent=(state.filters.get(x.dataset.dim)||new Set()).size.toLocaleString("ca-ES")+" seleccionades"});$("query").disabled=bad||!state.metadata}
 function buildEurostatParams(){var p=new URLSearchParams();p.set("format","JSON");p.set("lang","EN");var q=selectedFilters();Object.keys(q).forEach(function(k){q[k].forEach(function(v){p.append(k,v)})});return p}
 async function runQuery(){
- var token=++state.requestToken;busy(true);$("query").disabled=true;status("Consultant l’API…");
+ var token=++state.requestToken;
+ state.viz=null;
+ var oldVizChart=$("vizChart");if(oldVizChart)oldVizChart.innerHTML="";
+ var oldVizControls=$("vizControls");if(oldVizControls)oldVizControls.innerHTML="";
+ var oldVizStatus=$("vizStatus");if(oldVizStatus)oldVizStatus.textContent="";
+ var oldVizLegend=$("vizCmapLegend");if(oldVizLegend)oldVizLegend.remove();
+ busy(true);$("query").disabled=true;status("Consultant l’API…");
  try{var ds;
   if(state.provider==="idescat"){var base=provider().base+"/"+state.selected.stat+"/"+state.selected.node+"/"+state.selected.table+"/"+state.selected.geo+"/data",q=new URLSearchParams();Object.keys(selectedFilters()).forEach(function(k){q.set(k,selectedFilters()[k].join(","))});q.set("lang","ca");var u=base+"?"+q.toString();ds=await fetchJson(u);state.lastQueryUrl=u}
   else if(state.provider==="eurostat"){
@@ -6116,7 +6122,7 @@ function vizBuildComarcaShare(ds,opts){
  else if(unit==="permil")unitFactor=1000;
  if(!Number.isFinite(unitFactor))unitFactor=100;
  var isPercent=false;
- var useDen=metricDims.length>0;
+ var useDen=metricDims.length>0&&vizFiltersComplete(denFilters,metricDims);
  if(!useDen){unit="units";unitFactor=1;}
 
  // aplicar fixos
@@ -6144,27 +6150,6 @@ function vizBuildComarcaShare(ds,opts){
    unitSymbol:unit==="percent"?"%":(unit==="permil"?"‰":""),
    unitLabel:unit==="permil"?"Tant per mil (‰)":(unit==="units"?"Unitats":"Tant per cent (%)"),
    isPercent:false,
-   mapData:[],rankData:[],data:[],
-   geoDim:det.geoDim,geoLevel:geoLevel,
-   supportsMap:geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at",
-   timeDim:det.timeDim,skipped:0,n:0
-  };
- }
-
- if(useDen&&!vizFiltersComplete(denFilters,metricDims)){
-  return {
-   needsMetric:true,
-   needDen:true,
-   periodLabel:periodLabel,
-   periodCode:periodCode,
-   periods:periods,
-   metricDims:metricDims,
-   fixedDims:fixedDims,
-   numFilters:numFilters,
-   denFilters:denFilters,
-   useDen:true,
-   metricTitle:"",
-   isPercent:!!isPercent,
    mapData:[],rankData:[],data:[],
    geoDim:det.geoDim,geoLevel:geoLevel,
    supportsMap:geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at",
@@ -6508,7 +6493,7 @@ async function renderVizPanel(){
   return "#"+h(r)+h(g)+h(b);
  }
  function paletteDiscrete(name,n){
-  n=Math.max(2,Math.min(20,Number(n)||5));
+  n=Math.max(2,Number(n)||5);
   var base=paletteHex(name),out=[];
   for(var i=0;i<n;i++){
    var t=n===1?0:i/(n-1);
@@ -6519,7 +6504,8 @@ async function renderVizPanel(){
   return out;
  }
  function cmapGrouped(builtObj,palette,n){
-  n=Math.max(2,Math.min(20,Number(n)||5));
+  var territoryCount=(builtObj.mapData||[]).length;
+  n=Math.max(2,Math.min(Math.max(2,territoryCount),Number(n)||5));
   var vals=(builtObj.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite).sort(function(a,b){return a-b});
   if(!vals.length)return null;
   var colors=paletteDiscrete(palette,n),labels=[],data=[],cuts=[];
@@ -6621,6 +6607,9 @@ async function renderVizPanel(){
   var hasMetric=!!(built.metricDims&&built.metricDims.length);
   var unit=hasMetric?(state.viz.unit||"percent"):"units";
   var numBlock="",denBlock="";
+  var denComplete=hasMetric&&vizFiltersComplete(state.viz.denFilters||{},built.metricDims||[]);
+  var maxIntervals=Math.max(2,(built.mapData||[]).length);
+  var currentIntervals=Math.max(2,Math.min(maxIntervals,Number(state.viz.mapIntervals)||5));
   (built.metricDims||[]).forEach(function(d){
    var cats=vizCats(d);
    var curN=(state.viz.numFilters&&state.viz.numFilters[d.id])||"";
@@ -6629,7 +6618,7 @@ async function renderVizPanel(){
     var sel=String(c.code)===String(curN)?' selected':'';
     return '<option value="'+esc(String(c.code))+'"'+sel+'>'+esc(String(c.label||c.code))+'</option>';
    }).join("");
-   var optsD='<option value="">(tria)</option>'+cats.map(function(c){
+   var optsD='<option value="">(cap)</option>'+cats.map(function(c){
     var sel=String(c.code)===String(curD)?' selected':'';
     return '<option value="'+esc(String(c.code))+'"'+sel+'>'+esc(String(c.label||c.code))+'</option>';
    }).join("");
@@ -6654,10 +6643,10 @@ async function renderVizPanel(){
      '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Per intervals</option>' +
    '</select></label>' +
-   (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>':''):'')+
+   (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
-   (hasMetric?'<label>Unitats<select id="vizUnit">'+
+   (denComplete?'<label>Unitats<select id="vizUnit">'+
      '<option value="units"'+(unit==="units"?" selected":"")+ '>Unitats</option>'+
      '<option value="percent"'+(unit==="percent"?" selected":"")+ '>Tant per cent (%)</option>'+
      '<option value="permil"'+(unit==="permil"?" selected":"")+ '>Tant per mil (‰)</option>'+
@@ -6945,7 +6934,8 @@ function drawLineHtml(builtObj,palette){
   state.viz.unitFactor=ctrl.unitFactor;
   state.viz.useDen=ctrl.useDen;
   state.viz.mapScale=ctrl.mapScale==="intervals"?"intervals":"continuous";
-  state.viz.mapIntervals=Math.max(2,Math.min(20,Number(ctrl.mapIntervals)||5));
+  var maxVizIntervals=Math.max(2,(built.mapData||[]).length);
+  state.viz.mapIntervals=Math.max(2,Math.min(maxVizIntervals,Number(ctrl.mapIntervals)||5));
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
 
