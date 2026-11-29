@@ -6649,7 +6649,7 @@ async function renderVizPanel(){
      '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Per intervals</option>' +
    '</select></label>' +
-   (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>':''):'')+
+   '<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"'+(mapScale==="continuous"?' disabled':'')+'></label>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
    (hasMetric?'<label>Unitats<select id="vizUnit">'+
@@ -7033,7 +7033,7 @@ function drawLineHtml(builtObj,palette){
      var item=document.createElement("span");
      item.style.cssText="display:inline-flex;align-items:center;gap:4px;";
      var sw=document.createElement("span");
-     sw.style.cssText="display:inline-block;width:14px;height:14px;border:1px solid #ccc;background:"+groupedCmap.grouped.color[i]+";";
+     sw.style.cssText="display:inline-block;width:14px;height:14px;min-width:14px;border:1px solid #999;background-color:"+String(groupedCmap.grouped.color[i])+";";
      item.appendChild(sw);
      var tx=document.createElement("span");
      tx.textContent=label;
