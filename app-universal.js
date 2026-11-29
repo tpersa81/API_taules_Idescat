@@ -7038,12 +7038,19 @@ function drawLineHtml(builtObj,palette){
     title.style.cssText="font-weight:600;margin-bottom:5px;";
     box.appendChild(title);
     var row=document.createElement("div");
-    row.style.cssText="display:flex;flex-wrap:wrap;gap:6px 12px;";
+    row.style.cssText="display:flex;flex-wrap:wrap;gap:8px 14px;";
     groupedCmap.grouped.label.forEach(function(label,i){
      var item=document.createElement("span");
-     item.style.cssText="display:inline-flex;align-items:center;gap:4px;";
-     var sw=document.createElement("span");
-     sw.style.cssText="display:inline-block;width:16px;height:16px;min-width:16px;min-height:16px;box-sizing:border-box;border:1px solid #555;background-color:"+String(groupedCmap.grouped.color[i])+";opacity:1;";
+     item.style.cssText="display:inline-flex;align-items:center;gap:5px;";
+     var sw=document.createElementNS("http://www.w3.org/2000/svg","svg");
+     sw.setAttribute("width","18");sw.setAttribute("height","18");
+     sw.setAttribute("viewBox","0 0 18 18");
+     sw.style.cssText="display:block;width:18px;height:18px;flex:0 0 18px;";
+     var rect=document.createElementNS("http://www.w3.org/2000/svg","rect");
+     rect.setAttribute("x","1");rect.setAttribute("y","1");rect.setAttribute("width","16");rect.setAttribute("height","16");
+     rect.setAttribute("fill",String(groupedCmap.grouped.color[i]));
+     rect.setAttribute("stroke","#555");rect.setAttribute("stroke-width","1");
+     sw.appendChild(rect);
      item.appendChild(sw);
      var tx=document.createElement("span");
      tx.textContent=label;
