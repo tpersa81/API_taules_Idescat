@@ -1376,7 +1376,7 @@ async function runQuery(){
     ds=ir.data;state.lastQueryUrl=ir.url;
    }
   }
-  if(token!==state.requestToken)return;state.lastData=ds;state.page=1;renderResults(ds);var n=Array.isArray(ds.value)?ds.value.length:Object.keys(ds.value||{}).length;$("resultCount").textContent=n.toLocaleString("ca-ES")+" valors retornats";$("exportCsv").disabled=false;$("exportXlsx").disabled=false;$("addToCart").disabled=false;status("")
+  if(token!==state.requestToken)return;state.lastData=ds;state.page=1;renderResults(ds);setResultTab("data");var n=Array.isArray(ds.value)?ds.value.length:Object.keys(ds.value||{}).length;$("resultCount").textContent=n.toLocaleString("ca-ES")+" valors retornats";$("exportCsv").disabled=false;$("exportXlsx").disabled=false;$("addToCart").disabled=false;status("")
  }catch(e){if(token===state.requestToken){$("results").innerHTML="<div class=\"error\">"+esc(e.message)+"</div>";status("Error","error")}}finally{busy(false);updateCells()}
 }
 function diceJsonStat(ds,filters){
@@ -7099,9 +7099,30 @@ function drawLineHtml(builtObj,palette){
  }
 
  function bindControls(){
-  ["vizType","vizPeriod","vizUnit","vizPalette","vizIntervals"].forEach(function(id){
+  ["vizType","vizPeriod","vizUnit","vizPalette"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
+  var intervalsEl=$("vizIntervals");
+  if(intervalsEl){
+   var applyIntervals=function(){
+    var max=Number(intervalsEl.max)||Number.MAX_SAFE_INTEGER;
+    var n=Number(intervalsEl.value);
+    if(!Number.isFinite(n))n=5;
+    n=Math.max(2,Math.min(max,Math.trunc(n)));
+    intervalsEl.value=String(n);
+    state.viz.mapIntervals=n;
+    redraw();
+   };
+   intervalsEl.onchange=applyIntervals;
+   intervalsEl.oninput=function(){
+    var max=Number(intervalsEl.max)||Number.MAX_SAFE_INTEGER;
+    var n=Number(intervalsEl.value);
+    if(Number.isFinite(n)){
+     n=Math.max(2,Math.min(max,Math.trunc(n)));
+     state.viz.mapIntervals=n;
+    }
+   };
+  }
   var mapScaleEl=$("vizMapScale");
   if(mapScaleEl)mapScaleEl.onchange=function(){
    var iv=$("vizIntervals");
