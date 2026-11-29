@@ -7025,6 +7025,8 @@ function drawLineHtml(builtObj,palette){
   }catch(e){}
 
   var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5):null;
+  // Fem una còpia dels colors abans de cridar VisualJS: la llibreria pot modificar el payload.
+  var legendColors=groupedCmap&&groupedCmap.grouped&&Array.isArray(groupedCmap.grouped.color)?groupedCmap.grouped.color.slice():[];
   function drawCmapLegend(){
    var root=$("vizCmapLegend");
    if(!root)return;
@@ -7048,7 +7050,7 @@ function drawLineHtml(builtObj,palette){
      sw.style.cssText="display:block;width:18px;height:18px;flex:0 0 18px;";
      var rect=document.createElementNS("http://www.w3.org/2000/svg","rect");
      rect.setAttribute("x","1");rect.setAttribute("y","1");rect.setAttribute("width","16");rect.setAttribute("height","16");
-     rect.setAttribute("fill",String(groupedCmap.grouped.color[i]));
+     rect.setAttribute("fill",String(legendColors[i]||"#cccccc"));
      rect.setAttribute("stroke","#555");rect.setAttribute("stroke-width","1");
      sw.appendChild(rect);
      item.appendChild(sw);
