@@ -6518,14 +6518,15 @@ async function renderVizPanel(){
  }
 
  function buildOptsFromState(){
-  var hasMetric=!!(state.viz&&state.viz._metricDims&&state.viz._metricDims.length);
+  var hasMetricInfo=Array.isArray(state.viz&&state.viz._metricDims);
+  var hasMetric=hasMetricInfo?state.viz._metricDims.length>0:true;
   var unit=hasMetric?(state.viz&&state.viz.unit||"percent"):"units";
   var unitFactor=hasMetric?(unit==="permil"?1000:(unit==="percent"?100:1)):1;
   return {
    periodCode:state.viz.periodCode,
    numFilters:state.viz.numFilters||{},
    denFilters:state.viz.denFilters||{},
-   useDen:hasMetric,
+   useDen:hasMetricInfo?hasMetric:(state.viz.useDen!==false),
    unit:unit,
    unitFactor:unitFactor
   };
