@@ -6608,7 +6608,7 @@ async function renderVizPanel(){
   var unit=hasMetric?(state.viz.unit||"percent"):"units";
   var numBlock="",denBlock="";
   var denComplete=hasMetric&&vizFiltersComplete(state.viz.denFilters||{},built.metricDims||[]);
-  var maxIntervals=20;
+  var maxIntervals=Math.max(2,(built.mapData||[]).length);
   var currentIntervals=Math.max(2,Math.min(maxIntervals,Number(state.viz.mapIntervals)||5));
   (built.metricDims||[]).forEach(function(d){
    var cats=vizCats(d);
@@ -6657,7 +6657,7 @@ async function renderVizPanel(){
      '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Per intervals</option>' +
    '</select></label>' +
-   '<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"'+(mapScale==="intervals"?'':' disabled')+'></label>':'')+
+   (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
    '<button type="button" id="vizExport" class="secondary">Desa imatge</button>';
  }
 
@@ -6934,7 +6934,7 @@ function drawLineHtml(builtObj,palette){
   state.viz.unitFactor=ctrl.unitFactor;
   state.viz.useDen=ctrl.useDen;
   state.viz.mapScale=ctrl.mapScale==="intervals"?"intervals":"continuous";
-  var maxVizIntervals=20;
+  var maxVizIntervals=Math.max(2,(built.mapData||[]).length);
   state.viz.mapIntervals=Math.max(2,Math.min(maxVizIntervals,Number(ctrl.mapIntervals)||5));
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
