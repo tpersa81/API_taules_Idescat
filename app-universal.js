@@ -6470,7 +6470,7 @@ async function renderVizPanel(){
  if(status)status.textContent="Carregant visualització…";
  var chartLoading=$("vizChart");
  if(chartLoading)chartLoading.innerHTML='<div class="empty viz-loading">Carregant visualització…</div>';
- if(!state.viz)state.viz={type:"cmap",palette:"blues",unit:"percent",unitFactor:100,useDen:true,numFilters:{},denFilters:{},mapIntervals:5};
+ if(!state.viz)state.viz={type:"cmap",palette:"blues",unit:"percent",unitFactor:100,useDen:true,numFilters:{},denFilters:{},mapIntervals:5,mapScale:"continuous"};
 
  function paletteBase(name){
   return ({blues:"#08306b",greens:"#00441b",oranges:"#7f2704",purples:"#3f007d",reds:"#67000d"})[name]||"#08306b";
@@ -6612,6 +6612,7 @@ async function renderVizPanel(){
   }).join("");
   var type=state.viz.type||"cmap";
   var pal=state.viz.palette||"blues";
+  var mapScale=state.viz.mapScale||"continuous";
   var hasMetric=!!(built.metricDims&&built.metricDims.length);
   var unit=hasMetric?(state.viz.unit||"percent"):"units";
   var numBlock="",denBlock="";
