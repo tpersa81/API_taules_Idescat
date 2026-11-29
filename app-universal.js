@@ -6568,6 +6568,7 @@ async function renderVizPanel(){
    useDen:metricDims.length>0,
    numFilters:numFilters,
    denFilters:denFilters,
+   mapScale:$("vizMapScale")&&$("vizMapScale").value?$("vizMapScale").value:(state.viz.mapScale||"continuous"),
    mapIntervals:Number($("vizIntervals")&&$("vizIntervals").value)||Number(state.viz.mapIntervals)||5
   };
  }
@@ -6584,6 +6585,7 @@ async function renderVizPanel(){
    useDen:hasMetricInfo?hasMetric:(state.viz.useDen!==false),
    unit:unit,
    unitFactor:unitFactor,
+   mapScale:state.viz.mapScale||"continuous",
    mapIntervals:Number(state.viz.mapIntervals)||5
   };
  }
@@ -6642,7 +6644,11 @@ async function renderVizPanel(){
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
-   (type==="cmap"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>':'')+
+   (type==="cmap"?'<label>Escala del mapa<select id="vizMapScale">' +
+     '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
+     '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Per intervals</option>' +
+   '</select></label>' +
+   (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>':''):'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
    (hasMetric?'<label>Unitats<select id="vizUnit">'+
@@ -6932,6 +6938,7 @@ function drawLineHtml(builtObj,palette){
   state.viz.unit=ctrl.unit;
   state.viz.unitFactor=ctrl.unitFactor;
   state.viz.useDen=ctrl.useDen;
+  state.viz.mapScale=ctrl.mapScale==="intervals"?"intervals":"continuous";
   state.viz.mapIntervals=Math.max(2,Math.min(20,Number(ctrl.mapIntervals)||5));
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
@@ -7005,7 +7012,7 @@ function drawLineHtml(builtObj,palette){
    }
   }catch(e){}
 
-  var groupedCmap=cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5);
+  var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5):null;
   var payload={
    id:"vizChart",lang:"ca",
    title:built.metricTitle,
@@ -7031,7 +7038,7 @@ function drawLineHtml(builtObj,palette){
  }
 
  function bindControls(){
-  ["vizType","vizPeriod","vizUnit","vizPalette","vizIntervals"].forEach(function(id){
+  ["vizType","vizPeriod","vizUnit","vizPalette","vizMapScale","vizIntervals"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
   (built.metricDims||[]).forEach(function(d){
