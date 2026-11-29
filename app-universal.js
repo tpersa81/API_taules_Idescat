@@ -6642,7 +6642,7 @@ async function renderVizPanel(){
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
-   '<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>'+
+   (type==="cmap"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="20" step="1" value="'+String(Math.max(2,Math.min(20,Number(state.viz.mapIntervals)||5)))+'"></label>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
    (hasMetric?'<label>Unitats<select id="vizUnit">'+
