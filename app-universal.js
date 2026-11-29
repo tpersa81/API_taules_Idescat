@@ -6520,28 +6520,33 @@ async function renderVizPanel(){
  }
  function cmapGrouped(builtObj,palette,n){
   n=Math.max(2,Math.min(20,Number(n)||5));
-  var vals=(builtObj.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite);
+  var vals=(builtObj.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite).sort(function(a,b){return a-b});
   if(!vals.length)return null;
-  var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
-  var colors=paletteDiscrete(palette,n),labels=[],data=[];
-  if(min===max){
-   labels.push(Number(min).toLocaleString("ca-ES",{maximumFractionDigits:builtObj.unitFactor===1?2:1})+(builtObj.unitSymbol||""));
+  var colors=paletteDiscrete(palette,n),labels=[],data=[],cuts=[];
+  var dec=builtObj.unitFactor===1?2:1;
+  if(vals[0]===vals[vals.length-1]){
+   labels.push(Number(vals[0]).toLocaleString("ca-ES",{maximumFractionDigits:dec})+(builtObj.unitSymbol||""));
    data=(builtObj.mapData||[]).map(function(d){return{id:d.id,val:d.val,group:1}});
-   return {data:data,grouped:{label:labels,color:colors.slice(0,1)},range:[min,max]};
+   return {data:data,grouped:{label:labels,color:colors.slice(0,1)},range:[vals[0],vals[vals.length-1]]};
   }
+  // Quantils: cada interval conté (aproximadament) el mateix nombre d'elements.
+  // Els talls es calculen per rangs de posició, no per amplitud numèrica.
   for(var i=0;i<n;i++){
-   var lo=min+(max-min)*i/n,hi=i===n-1?max:min+(max-min)*(i+1)/n;
-   var dec=builtObj.unitFactor===1?2:1;
-   var lop=lo.toLocaleString("ca-ES",{maximumFractionDigits:dec});
-   var hip=hi.toLocaleString("ca-ES",{maximumFractionDigits:dec});
-   labels.push((i===n-1?"":"")+lop+" – "+hip+(builtObj.unitSymbol||""));
+   var start=Math.floor(i*vals.length/n);
+   var end=Math.floor((i+1)*vals.length/n)-1;
+   if(end<start)end=start;
+   var lo=vals[start],hi=vals[end];
+   labels.push(Number(lo).toLocaleString("ca-ES",{maximumFractionDigits:dec})+
+              " – "+Number(hi).toLocaleString("ca-ES",{maximumFractionDigits:dec})+
+              (builtObj.unitSymbol||""));
+   cuts.push({lo:lo,hi:hi});
   }
   data=(builtObj.mapData||[]).map(function(d){
-   var v=Number(d.val),g=Math.floor((v-min)/(max-min)*n);
-   if(g<0)g=0;if(g>=n)g=n-1;
+   var v=Number(d.val),g=0;
+   while(g<n-1 && v>cuts[g].hi)g++;
    return {id:d.id,val:d.val,group:g+1};
   });
-  return {data:data,grouped:{label:labels,color:colors},range:[min,max]};
+  return {data:data,grouped:{label:labels,color:colors},range:[vals[0],vals[vals.length-1]]};
  }
  function refBarColor(palette){
   // neutre fosc + el mapa/ranking el distingeixen per patró
@@ -6967,6 +6972,12 @@ function drawLineHtml(builtObj,palette){
   fresh.id="vizChart";fresh.className="visual";
   fresh.style.minHeight="520px";fresh.style.width="100%";
   if(chart.parentNode)chart.parentNode.replaceChild(fresh,chart);
+  var oldLegend=$("vizCmapLegend");
+  if(oldLegend)oldLegend.remove();
+  var legendHost=document.createElement("div");
+  legendHost.id="vizCmapLegend";
+  legendHost.style.cssText="display:block;width:100%;";
+  if(fresh.parentNode)fresh.parentNode.insertBefore(legendHost,fresh.nextSibling);
 
   state.viz._lastMetricTitle=built.metricTitle;
   state.viz._lastPeriodLabel=built.periodLabel;
@@ -7015,10 +7026,9 @@ function drawLineHtml(builtObj,palette){
 
   var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5):null;
   function drawCmapLegend(){
-   var root=$("vizChart");
+   var root=$("vizCmapLegend");
    if(!root)return;
-   var old=root.querySelector(".viz-cmap-legend");
-   if(old)old.remove();
+   root.innerHTML="";
    var box=document.createElement("div");
    box.className="viz-cmap-legend";
    box.style.cssText="margin:8px 12px 12px;font:12px Arial,sans-serif;color:#334155;";
@@ -7033,7 +7043,7 @@ function drawLineHtml(builtObj,palette){
      var item=document.createElement("span");
      item.style.cssText="display:inline-flex;align-items:center;gap:4px;";
      var sw=document.createElement("span");
-     sw.style.cssText="display:inline-block;width:14px;height:14px;min-width:14px;min-height:14px;box-sizing:border-box;border:1px solid #666;background:"+String(groupedCmap.grouped.color[i])+" !important;background-color:"+String(groupedCmap.grouped.color[i])+" !important;";
+     sw.style.cssText="display:inline-block;width:16px;height:16px;min-width:16px;min-height:16px;box-sizing:border-box;border:1px solid #555;background-color:"+String(groupedCmap.grouped.color[i])+";opacity:1;";
      item.appendChild(sw);
      var tx=document.createElement("span");
      tx.textContent=label;
