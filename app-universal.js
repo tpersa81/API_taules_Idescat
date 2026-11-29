@@ -6579,13 +6579,13 @@ async function renderVizPanel(){
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
+   '<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>'+
+   '<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>'+
    '<label>Unitats<select id="vizUnit">'+
      '<option value="units"'+(unit==="units"?" selected":"")+ '>Unitats</option>'+
      '<option value="percent"'+(unit==="percent"?" selected":"")+ '>Tant per cent (%)</option>'+
      '<option value="permil"'+(unit==="permil"?" selected":"")+ '>Tant per mil (‰)</option>'+
    '</select></label>'+
-   '<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>'+
-   '<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>'+
    '<label>Paleta<select id="vizPalette">'+
      '<option value="blues"'+(pal==="blues"?' selected':'')+'>Blaus</option>'+
      '<option value="greens"'+(pal==="greens"?' selected':'')+'>Verds</option>'+
