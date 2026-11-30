@@ -2771,13 +2771,15 @@ function ensureVisualLib(preferredBy){
    return tryMap(0);
   })
   .then(function(loaded){
-   if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function"){
-    window.visual=function(o){return VisualJS.load(o)};
+   var V=vizGetVisualJS();
+   if(typeof window.visual!=="function"&&V&&typeof V.load==="function"){
+    window.visual=function(o){return V.load(o)};
    }
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
    var geoCheck=/^at/.test(preferredBy)?"at":(preferredBy==="mun"?"mun":(preferredBy==="prov"?"prov":"com"));
    if(!vizResolveMapBy(2026,geoCheck)){
-    var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
+    var V=vizGetVisualJS();
+    var have=V&&V.map?Object.keys(V.map).join(", "):"(cap)";
     throw new Error("Cap mapa disponible per a "+geoCheck+". Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
    }
   })
