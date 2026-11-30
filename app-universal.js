@@ -5898,7 +5898,16 @@ function vizDetectDims(ds){
    if(timeDim&&d.id===timeDim.id)return false;
    if(sexDim&&d.id===sexDim.id)return false;
    var id=vizNorm(d.id),lab=vizNorm(d.label);
-   if(/^(geo|territori|territorio|area)$/.test(id))return true;
+   if(/^(geo|territori|territorio|area|territory)$/.test(id)||/territori|territorio|geograph|geograf|area territorial/.test(lab))return true;
+   // No confonguem una dimensió d'edat amb la geografia quan la consulta
+   // (com /cat) només té un territori.
+   if(id==="age"||id==="edat"||id.indexOf("age")>=0||id.indexOf("edat")>=0)return false;
+   if(/(^|\\b)(edat|age)(\\b|$)/.test(lab))return false;
+   var ageLike=vizCats(d).length>=3&&vizCats(d).some(function(x){
+    var s=vizNorm(x.label),code=String(x.code||"");
+    return /\\b\\d{1,3}\\s*(?:anys?|años?)\\b/.test(s)||/\\b\\d{1,3}\\s*[-–]\\s*\\d{1,3}\\b/.test(s)||/^\\d{1,3}$/.test(code);
+   });
+   if(ageLike)return false;
    var n=vizCats(d).length;
    if(n>=3&&n<=1200)return true;
    return false;
