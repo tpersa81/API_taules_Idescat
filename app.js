@@ -2762,9 +2762,10 @@ function ensureVisualLib(preferredBy){
     window.visual=function(o){return VisualJS.load(o)};
    }
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
-   if(!vizResolveMapBy(2026)){
+   var geoCheck=/^at/.test(preferredBy)?"at":(preferredBy==="mun"?"mun":(preferredBy==="prov"?"prov":"com"));
+   if(!vizResolveMapBy(2026,geoCheck)){
     var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
-    throw new Error("Cap mapa de comarques disponible. Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
+    throw new Error("Cap mapa disponible per a "+geoCheck+". Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
    }
   })
   .catch(function(e){visualLibPromise=null;throw e});
@@ -3565,7 +3566,12 @@ function drawLineHtml(builtObj,palette){
  try{
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
   var preferredMap=built.geoLevel==="at"?vizMapByForYearAt(yPref):vizMapByForYear(yPref);
-  await ensureVisualLib(preferredMap);
+  await Promise.race([
+   ensureVisualLib(preferredMap),
+   new Promise(function(_,reject){
+    setTimeout(function(){reject(new Error("Temps excedit carregant Visual d'Idescat."))},15000);
+   })
+  ]);
   var resolvedMap=vizResolveMapBy(yPref,built.geoLevel);
   if(!resolvedMap)throw new Error("Mapa no disponible per a "+(built.geoLevel||"com")+" ("+(yPref!=null?yPref:"any desconegut")+").");
  }catch(e){
