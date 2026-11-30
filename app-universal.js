@@ -6465,11 +6465,11 @@ async function renderVizPanel(){
   // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
   // fins al color definit. Així el mínim del mapa sempre té color.
   var light={
-   blues:"#8FB9D8",
-   oranges:"#E8A77E",
-   greens:"#7BCB9A",
-   reds:"#E58A8A",
-   purples:"#D99AD2"
+   blues:"#6FA8CF",
+   oranges:"#E39A70",
+   greens:"#5FC486",
+   reds:"#DE6A6A",
+   purples:"#C986C2"
   }[name]||"#B8D3E8";
   var a=hexToRgb(light),t=hexToRgb(target);
   for(var i=0;i<5;i++){
@@ -6665,7 +6665,7 @@ async function renderVizPanel(){
      '</select>'+
      '<span class="viz-palette-picker" style="position:relative;display:inline-block">'+
        '<button type="button" class="viz-palette-current" aria-label="Selecciona la paleta" title="'+esc(({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pal]||"Blaus")+'" style="display:block;width:170px;height:30px;padding:2px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer">'+
-         '<span style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(pal,5).join(",")+')"></span>'+
+         '<span class="viz-palette-current-grad" style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(pal,5).join(",")+')"></span>'+
        '</button>'+
        '<span class="viz-palette-menu" style="display:none;position:absolute;z-index:20;top:calc(100% + 3px);left:0;width:170px;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.15)">'+
          ["blues","greens","oranges","purples","reds"].map(function(k){return '<button type="button" data-palette="'+k+'" title="'+({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[k]+'" style="display:block;width:100%;height:28px;margin:2px 0;padding:2px;border:0;border-radius:3px;background:#fff;cursor:pointer"><span style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(k,5).join(",")+')"></span></button>';}).join("")+
