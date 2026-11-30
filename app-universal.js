@@ -6647,7 +6647,7 @@ async function renderVizPanel(){
   var typeOpts='';
    var vizGeoCats=built.geoDim&&Array.isArray(built.geoDim.categories)?built.geoDim.categories:[];
    var vizMapHasMultipleGeo=vizGeoCats.filter(function(g){return !vizIsExcludedGeo(g.label,g.code)}).length>1;
-   if(built.supportsMap!==false&&vizMapHasMultipleGeo&&((built.mapData||[]).length>0)&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
+   if(built.supportsMap!==false&&vizMapHasMultipleGeo&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
     var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[built.geoLevel||"com"]||"Mapa";
     typeOpts+='<option value="cmap"'+(type==="cmap"?' selected':'')+'>'+mapLab+'</option>';
    }
