@@ -6770,7 +6770,12 @@ async function renderVizPanel(){
   });
   var typeOpts='';
    var optionBuilt=baseBuilt;
-   if(optionBuilt.supportsMap!==false&&vizMapTerritoryCount(optionBuilt.geoDim)>0&&(optionBuilt.geoLevel==="com"||optionBuilt.geoLevel==="mun"||optionBuilt.geoLevel==="prov"||optionBuilt.geoLevel==="at"||optionBuilt.supportsMap)){
+   var pyramidIsCatalunya=false;
+   if(state.viz.type==="pyramid"&&state.viz.pyramidGeo){
+    var pg=(vizCats(initialDet.geoDim).find(function(g){return String(g.code)===String(state.viz.pyramidGeo)})||{});
+    pyramidIsCatalunya=/^(cat|total)$/i.test(String(state.viz.pyramidGeo))||/catalunya|cataluna/.test(vizNorm(pg.label||""));
+   }
+   if(!pyramidIsCatalunya&&optionBuilt.supportsMap!==false&&vizMapTerritoryCount(optionBuilt.geoDim)>0&&(optionBuilt.geoLevel==="com"||optionBuilt.geoLevel==="mun"||optionBuilt.geoLevel==="prov"||optionBuilt.geoLevel==="at"||optionBuilt.supportsMap)){
     var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[optionBuilt.geoLevel||"com"]||"Mapa";
     typeOpts+='<option value="cmap"'+(type==="cmap"?' selected':'')+'>'+mapLab+'</option>';
    }
