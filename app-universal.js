@@ -6470,7 +6470,7 @@ async function renderVizPanel(){
  function paletteBase(name){
   return ({blues:"#276DB3",greens:"#00B050",oranges:"#EC8C56",purples:"#D86DCD",reds:"#D20000"})[name]||"#276DB3";
  }
- function paletteHex(name,startColor,endColor){
+ function paletteHex(name,startColor,middleColor,endColor){
   var target=paletteBase(name),out=[];
   // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
   // fins al color definit. Així el mínim del mapa sempre té color.
@@ -6481,14 +6481,16 @@ async function renderVizPanel(){
    reds:"#E88989",
    purples:"#D59BD1"
   }[name]||"#A8C7DE";
-  var a=hexToRgb(startColor||light),t=hexToRgb(endColor||target);
+  var a=hexToRgb(startColor||light),m=hexToRgb(middleColor||"#ffffff"),t=hexToRgb(endColor||target);
   for(var i=0;i<5;i++){
    var f=i/4;
-   out.push(rgbHex(
-    a.r+(t.r-a.r)*f,
-    a.g+(t.g-a.g)*f,
-    a.b+(t.b-a.b)*f
-   ));
+   if(f<=0.5){
+    var q=f*2;
+    out.push(rgbHex(a.r+(m.r-a.r)*q,a.g+(m.g-a.g)*q,a.b+(m.b-a.b)*q));
+   }else{
+    var q2=(f-0.5)*2;
+    out.push(rgbHex(m.r+(t.r-m.r)*q2,m.g+(t.g-m.g)*q2,m.b+(t.b-m.b)*q2));
+   }
   }
   return out;
  }
@@ -6511,9 +6513,9 @@ async function renderVizPanel(){
   function h(x){var s=Math.max(0,Math.min(255,Math.round(x))).toString(16);return s.length<2?"0"+s:s}
   return "#"+h(r)+h(g)+h(b);
  }
- function paletteDiscrete(name,n,startColor,endColor){
+ function paletteDiscrete(name,n,startColor,middleColor,endColor){
   n=Math.max(2,Number(n)||5);
-  var base=paletteHex(name,startColor,endColor),out=[];
+  var base=paletteHex(name,startColor,middleColor,endColor),out=[];
   for(var i=0;i<n;i++){
    var t=n===1?0:i/(n-1);
    var p=t*(base.length-1),k=Math.min(base.length-2,Math.floor(p)),f=p-k;
@@ -6522,12 +6524,12 @@ async function renderVizPanel(){
   }
   return out;
  }
- function cmapGrouped(builtObj,palette,n,startColor,endColor){
+ function cmapGrouped(builtObj,palette,n,startColor,middleColor,endColor){
   var territoryCount=(builtObj.mapData||[]).length;
   n=Math.max(2,Math.min(Math.max(2,territoryCount),Number(n)||5));
   var vals=(builtObj.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite).sort(function(a,b){return a-b});
   if(!vals.length)return null;
-  var colors=paletteDiscrete(palette,n,startColor,endColor),labels=[],data=[],cuts=[];
+  var colors=paletteDiscrete(palette,n,startColor,middleColor,endColor),labels=[],data=[],cuts=[];
   var dec=builtObj.unitFactor===1?2:1;
   if(vals[0]===vals[vals.length-1]){
    labels.push(Number(vals[0]).toLocaleString("ca-ES",{maximumFractionDigits:dec})+(builtObj.unitSymbol||""));
@@ -6555,12 +6557,12 @@ async function renderVizPanel(){
  }
  function paletteEndpointDefaults(name){
   return {
-   blues:{start:"#8FB9D8",end:"#276DB3"},
-   greens:{start:"#70CC9A",end:"#00B050"},
-   oranges:{start:"#E8AD88",end:"#EC8C56"},
-   reds:{start:"#E88989",end:"#D20000"},
-   purples:{start:"#D59BD1",end:"#D86DCD"}
-  }[name]||{start:"#8FB9D8",end:"#276DB3"};
+   blues:{start:"#8FB9D8",middle:"#DCEAF5",end:"#276DB3"},
+   greens:{start:"#70CC9A",middle:"#E0F2E8",end:"#00B050"},
+   oranges:{start:"#E8AD88",middle:"#F9E3D7",end:"#EC8C56"},
+   reds:{start:"#E88989",middle:"#F8DEDE",end:"#D20000"},
+   purples:{start:"#D59BD1",middle:"#F0DFF0",end:"#D86DCD"}
+  }[name]||{start:"#8FB9D8",middle:"#DCEAF5",end:"#276DB3"};
  }
  function validColor(v){return /^#[0-9a-fA-F]{6}$/.test(String(v||""));}
 
@@ -6592,6 +6594,7 @@ async function renderVizPanel(){
    mapScale:$("vizMapScale")&&$("vizMapScale").value?$("vizMapScale").value:(state.viz.mapScale||"continuous"),
    mapIntervals:Number($("vizIntervals")&&$("vizIntervals").value)||Number(state.viz.mapIntervals)||5,
    mapStartColor:$("vizMapStartColor")&&validColor($("vizMapStartColor").value)?$("vizMapStartColor").value:(state.viz.mapStartColor||paletteEndpointDefaults(state.viz.palette||"blues").start),
+   mapMiddleColor:$("vizMapMiddleColor")&&validColor($("vizMapMiddleColor").value)?$("vizMapMiddleColor").value:(state.viz.mapMiddleColor||paletteEndpointDefaults(state.viz.palette||"blues").middle),
    mapEndColor:$("vizMapEndColor")&&validColor($("vizMapEndColor").value)?$("vizMapEndColor").value:(state.viz.mapEndColor||paletteEndpointDefaults(state.viz.palette||"blues").end)
   };
  }
@@ -6637,6 +6640,7 @@ async function renderVizPanel(){
   var pal=state.viz.palette||"blues";
   var palEnds=paletteEndpointDefaults(pal);
   var mapStartColor=validColor(state.viz.mapStartColor)?state.viz.mapStartColor:palEnds.start;
+  var mapMiddleColor=validColor(state.viz.mapMiddleColor)?state.viz.mapMiddleColor:palEnds.middle;
   var mapEndColor=validColor(state.viz.mapEndColor)?state.viz.mapEndColor:palEnds.end;
   var mapScale=state.viz.mapScale||"continuous";
   var hasMetric=!!(built.metricDims&&built.metricDims.length);
@@ -6694,7 +6698,7 @@ async function renderVizPanel(){
      '</select>'+
      '<span class="viz-palette-picker" style="position:relative;display:inline-block">'+
        '<button type="button" class="viz-palette-current" aria-label="Selecciona la paleta" title="'+esc(({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pal]||"Blaus")+'" style="display:block;width:9rem;height:38px;box-sizing:border-box;padding:2px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer">'+
-         '<span class="viz-palette-current-grad" style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(pal,5).join(",")+')"></span>'+
+         '<span class="viz-palette-current-grad" style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(pal,5,undefined,undefined,undefined).join(",")+')"></span>'+
        '</button>'+
        '<span class="viz-palette-menu" style="display:none;position:absolute;z-index:20;top:calc(100% + 3px);left:0;width:9rem;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.15)">'+
          ["blues","greens","oranges","purples","reds"].map(function(k){return '<button type="button" data-palette="'+k+'" title="'+({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[k]+'" style="display:block;width:100%;height:28px;margin:2px 0;padding:2px;border:0;border-radius:3px;background:#fff;cursor:pointer"><span style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(k,5).join(",")+')"></span></button>';}).join("")+
@@ -6705,7 +6709,7 @@ async function renderVizPanel(){
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Quantils</option>' +
    '</select></label>' +
    (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
-   (type==="cmap"?'<label>Color inicial<input id="vizMapStartColor" type="color" value="'+esc(mapStartColor)+'" title="Color mínim de l’escala"></label><label>Color final<input id="vizMapEndColor" type="color" value="'+esc(mapEndColor)+'" title="Color màxim de l’escala"></label>':'')+
+   (type==="cmap"?'<label>Color inicial<input id="vizMapStartColor" type="color" value="'+esc(mapStartColor)+'" title="Color mínim de l’escala"></label><label>Color intermedi<input id="vizMapMiddleColor" type="color" value="'+esc(mapMiddleColor)+'" title="Color intermedi de l’escala"></label><label>Color final<input id="vizMapEndColor" type="color" value="'+esc(mapEndColor)+'" title="Color màxim de l’escala"></label>':'')+
    '<button type="button" id="vizExport" class="secondary" style="width:9rem;height:38px;box-sizing:border-box">Desa imatge</button>';
  }
 
@@ -7115,6 +7119,7 @@ function drawLineHtml(builtObj,palette){
   var maxVizIntervals=Math.max(2,(built.mapData||[]).length);
   state.viz.mapIntervals=Math.max(2,Math.min(maxVizIntervals,Number(ctrl.mapIntervals)||5));
   state.viz.mapStartColor=ctrl.mapStartColor;
+  state.viz.mapMiddleColor=ctrl.mapMiddleColor;
   state.viz.mapEndColor=ctrl.mapEndColor;
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
@@ -7205,7 +7210,7 @@ function drawLineHtml(builtObj,palette){
    }
   }catch(e){}
 
-  var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5,ctrl.mapStartColor,ctrl.mapEndColor):null;
+  var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5,ctrl.mapStartColor,ctrl.mapMiddleColor,ctrl.mapEndColor):null;
   // Fem una còpia dels colors abans de cridar VisualJS: la llibreria pot modificar el payload.
   var legendColors=groupedCmap&&groupedCmap.grouped&&Array.isArray(groupedCmap.grouped.color)?groupedCmap.grouped.color.slice():[];
   function drawCmapLegend(){
@@ -7250,7 +7255,7 @@ function drawLineHtml(builtObj,palette){
     title.style.cssText="font-weight:600;margin-bottom:5px;";
     box.appendChild(title);
     var grad=document.createElement("div");
-    grad.style.cssText="height:14px;width:250px;box-sizing:border-box;border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5,ctrl.mapStartColor,ctrl.mapEndColor).join(",")+");";
+    grad.style.cssText="height:14px;width:250px;box-sizing:border-box;border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5,ctrl.mapStartColor,ctrl.mapMiddleColor,ctrl.mapEndColor).join(",")+");";
     box.appendChild(grad);
     var labels=document.createElement("div");
     labels.style.cssText="display:flex;justify-content:space-between;width:250px;box-sizing:border-box;";
@@ -7287,7 +7292,7 @@ function drawLineHtml(builtObj,palette){
       return VisualJS.__tpOriginalColors(cHexa,rang,atribut,clas,custcolors,id);
      }
      var n=Math.max(2,Number(rang)+1);
-     var hexes=paletteDiscrete(ctrl.palette,n,ctrl.mapStartColor,ctrl.mapEndColor);
+     var hexes=paletteDiscrete(ctrl.palette,n,ctrl.mapStartColor,ctrl.mapMiddleColor,ctrl.mapEndColor);
      VisualJS.__tpOriginalColors(cHexa,rang,atribut,clas,hexes,id);
      return hexes.map(function(h){
       var m=String(h).replace("#","");
@@ -7340,12 +7345,14 @@ function drawLineHtml(builtObj,palette){
        var grad=picker.querySelector(".viz-palette-current-grad");
        var cur=picker.querySelector(".viz-palette-current");
        var ep=paletteEndpointDefaults(pk);
-       var startColorEl=$("vizMapStartColor"),endColorEl=$("vizMapEndColor");
+       var startColorEl=$("vizMapStartColor"),middleColorEl=$("vizMapMiddleColor"),endColorEl=$("vizMapEndColor");
        if(startColorEl)startColorEl.value=ep.start;
+       if(middleColorEl)middleColorEl.value=ep.middle;
        if(endColorEl)endColorEl.value=ep.end;
        state.viz.mapStartColor=ep.start;
+       state.viz.mapMiddleColor=ep.middle;
        state.viz.mapEndColor=ep.end;
-       if(grad)grad.style.background="linear-gradient(to right,"+paletteDiscrete(pk,5).join(",")+")";
+       if(grad)grad.style.background="linear-gradient(to right,"+paletteDiscrete(pk,5,undefined,undefined,undefined).join(",")+")";
        if(cur)cur.title=({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pk]||"Blaus";
        menu.style.display="none";
        redraw();
@@ -7354,7 +7361,7 @@ function drawLineHtml(builtObj,palette){
     }
    }
   }
-  ["vizMapStartColor","vizMapEndColor"].forEach(function(id){
+  ["vizMapStartColor","vizMapMiddleColor","vizMapEndColor"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
   var intervalsEl=$("vizIntervals");
