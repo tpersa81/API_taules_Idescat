@@ -6724,7 +6724,7 @@ async function renderVizPanel(){
    return t;
   }
 
-  // Mapes i línies: utilitzem l'SVG que ja hi ha al gràfic.
+  // Mapes i línies: fem una còpia SVG autosuficient, amb colors i títol.
   if(chartType==="cmap"||chartType==="line"){
    var existing=root.querySelector("svg");
    if(!existing){
@@ -6732,11 +6732,64 @@ async function renderVizPanel(){
     return;
    }
    var clone=existing.cloneNode(true);
+   var vb=clone.viewBox&&clone.viewBox.baseVal;
+   var ow=vb&&vb.width?vb.width:(clone.clientWidth||900);
+   var oh=vb&&vb.height?vb.height:(clone.clientHeight||420);
+   var titleLines=[tableTitle,metricTitle,periodTitle].filter(function(x){return String(x||"").trim()});
+   var titleH=titleLines.length?58:0;
+   var wrap=document.createElementNS("http://www.w3.org/2000/svg","g");
+   while(clone.firstChild)wrap.appendChild(clone.firstChild);
+   if(titleH)wrap.setAttribute("transform","translate(0,"+titleH+")");
+   clone.appendChild(wrap);
+   if(titleH){
+    var bg=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    bg.setAttribute("x","0");bg.setAttribute("y","0");bg.setAttribute("width",String(ow));bg.setAttribute("height",String(titleH));bg.setAttribute("fill","#fff");
+    clone.insertBefore(bg,wrap);
+    titleLines.forEach(function(line,idx){
+     addText(clone,12,18+idx*17,line,idx===0?14:11,idx===0?600:400,idx===0?"#0f172a":"#475569");
+    });
+    clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH));
+    clone.setAttribute("height",String(oh+titleH));
+   }
+
    if(chartType==="cmap"){
     var geo=String((typeof built!=="undefined"&&built&&built.geoLevel)||"").toLowerCase();
     var filename=geo.indexOf("prov")>=0?"mapa-provincies.svg":
       (geo.indexOf("mun")>=0?"mapa-municipis.svg":
       (geo.indexOf("at")>=0?"mapa-ambits.svg":"mapa-comarques.svg"));
+
+    // VisualJS aplica els colors mitjançant CSS. Els fem inline perquè l'SVG
+    // exportat no depengui del visual.css extern.
+    var md=(typeof built!=="undefined"&&built&&Array.isArray(built.mapData))?built.mapData:[];
+    var byId={};md.forEach(function(r){byId[String(r.id)]=r});
+    var vals=md.map(function(r){return Number(r.val)}).filter(Number.isFinite);
+    var vmin=vals.length?Math.min.apply(null,vals):0;
+    var vmax=vals.length?Math.max.apply(null,vals):1;
+    var grouped=(state.viz&&state.viz.mapScale==="intervals")?cmapGrouped(built,(state.viz&&state.viz.palette)||"blues",(state.viz&&state.viz.mapIntervals)||5):null;
+    var gById={};
+    if(grouped&&grouped.data)grouped.data.forEach(function(r){gById[String(r.id)]=r.group});
+    var paths=clone.querySelectorAll("path,polygon");
+    for(var pi=0;pi<paths.length;pi++){
+     var pe=paths[pi],pid=String(pe.getAttribute("id")||pe.getAttribute("data-id")||"");
+     var row=byId[pid];
+     if(!row){
+      var cls=String(pe.getAttribute("class")||"");
+      var m=cls.match(/(?:^|\\s)([A-Za-z0-9_-]+)(?:\\s|$)/);
+      if(m)row=byId[m[1]];
+     }
+     if(row){
+      var col;
+      if(grouped&&gById[String(row.id)]){
+       var gi=gById[String(row.id)]-1;
+       col=(grouped.grouped.color||[])[gi]||paletteFill((state.viz&&state.viz.palette)||"blues",0.5);
+      }else{
+       var ratio=vmax===vmin?0.5:(Number(row.val)-vmin)/(vmax-vmin);
+       col=paletteDiscrete((state.viz&&state.viz.palette)||"blues",21)[Math.max(0,Math.min(20,Math.round(ratio*20)))];
+      }
+      pe.setAttribute("fill",col);
+      pe.setAttribute("stroke","#fff");
+     }
+    }
     downloadSvg(clone,filename);
    }else{
     downloadSvg(clone,"linies.svg");
@@ -6783,7 +6836,7 @@ async function renderVizPanel(){
     var ratio=Math.max(0,Math.min(1,Number(r.val)/scaleMax));
     var bh=Math.max(2,Math.round(chartH*ratio));
     var x=16+idx*(colW+gap);
-    var col=paletteFill((state.viz&&state.viz.palette)||"blues",ratio);
+    var col=r.isRef?refBarColor((state.viz&&state.viz.palette)||"blues"):paletteFill((state.viz&&state.viz.palette)||"blues",ratio);
     var bar=document.createElementNS("http://www.w3.org/2000/svg","rect");
     bar.setAttribute("x",String(x));bar.setAttribute("y",String(baseY-bh));
     bar.setAttribute("width",String(colW));bar.setAttribute("height",String(bh));bar.setAttribute("fill",col);
@@ -6806,7 +6859,7 @@ async function renderVizPanel(){
    svg.appendChild(track);
    var fill=document.createElementNS("http://www.w3.org/2000/svg","rect");
    fill.setAttribute("x","300");fill.setAttribute("y",String(y-12));fill.setAttribute("width",String(600*pct/100));fill.setAttribute("height","12");
-   fill.setAttribute("fill",paletteFill((state.viz&&state.viz.palette)||"blues",ratio));
+   fill.setAttribute("fill",r.isRef?refBarColor((state.viz&&state.viz.palette)||"blues"):paletteFill((state.viz&&state.viz.palette)||"blues",ratio));
    svg.appendChild(fill);
    addText(svg,1060,y,Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1})+unitSymbol,12,400,"#0f172a").setAttribute("text-anchor","end");
    y+=32;
