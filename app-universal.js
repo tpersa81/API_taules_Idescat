@@ -6458,17 +6458,24 @@ async function renderVizPanel(){
  if(!state.viz)state.viz={type:"cmap",palette:"blues",unit:"percent",unitFactor:100,useDen:true,numFilters:{},denFilters:{},mapIntervals:5,mapScale:"continuous"};
 
  function paletteBase(name){
-  return ({blues:"#08306b",greens:"#00441b",oranges:"#7f2704",purples:"#3f007d",reds:"#67000d"})[name]||"#08306b";
+  return ({blues:"#276DB3",greens:"#00B050",oranges:"#EC8C56",purples:"#D86DCD",reds:"#D20000"})[name]||"#276DB3";
+ }
+ function paletteHex(name){
+  var target=paletteBase(name),out=[];
+  // Cinc tonalitats de la mateixa paleta, des de blanc fins al color definit.
+  var white=hexToRgb("#FFFFFF"),t=hexToRgb(target);
+  for(var i=0;i<5;i++){
+   var f=i/4;
+   out.push(rgbHex(
+    white.r+(t.r-white.r)*f,
+    white.g+(t.g-white.g)*f,
+    white.b+(t.b-white.b)*f
+   ));
+  }
+  return out;
  }
  function paletteFill(name,t){
-  var bases={
-   blues:["#f7fbff","#c6dbef","#6baed6","#2171b5","#08306b"],
-   greens:["#f7fcf5","#c7e9c0","#74c476","#238b45","#00441b"],
-   oranges:["#fff5eb","#fdd0a2","#fd8d3c","#d94801","#7f2704"],
-   purples:["#fcfbfd","#dadaeb","#9e9ac8","#6a51a3","#3f007d"],
-   reds:["#fff5f0","#fcbba1","#fb6a4a","#cb181d","#67000d"]
-  };
-  var arr=bases[name]||bases.blues;
+  var arr=paletteHex(name);
   var x=Math.max(0,Math.min(1,Number(t)||0));
   var p=x*(arr.length-1);
   var i=Math.min(arr.length-2,Math.floor(p));
@@ -6477,16 +6484,6 @@ async function renderVizPanel(){
   return rgbHex(a.r+(b.r-a.r)*f,a.g+(b.g-a.g)*f,b.b+(b.b-a.b)*f);
  }
  /** Color de referència Catalunya: sempre contrast fort amb la paleta. */
- function paletteHex(name){
-  var bases={
-   blues:["#f7fbff","#c6dbef","#6baed6","#2171b5","#08306b"],
-   greens:["#f7fcf5","#c7e9c0","#74c476","#238b45","#00441b"],
-   oranges:["#fff5eb","#fdd0a2","#fd8d3c","#d94801","#7f2704"],
-   purples:["#fcfbfd","#dadaeb","#9e9ac8","#6a51a3","#3f007d"],
-   reds:["#fff5f0","#fcbba1","#fb6a4a","#cb181d","#67000d"]
-  };
-  return bases[name]||bases.blues;
- }
  function hexToRgb(hex){
   var h=String(hex).replace("#","");
   return {r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16)};
