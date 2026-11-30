@@ -5838,7 +5838,6 @@ function updateVizTabVisibility(){
 function setResultTab(which){
  var dataB=$("tabData"),pivotB=$("tabPivot"),vizB=$("tabViz");
  var res=$("results"),piv=$("pivotBuilder"),viz=$("vizPanel");
- if(which==="viz"&&state.provider!=="idescat")which="data";
  if(dataB)dataB.classList.toggle("active",which==="data");
  if(pivotB)pivotB.classList.toggle("active",which==="pivot");
  if(vizB)vizB.classList.toggle("active",which==="viz");
@@ -6646,6 +6645,7 @@ async function renderVizPanel(){
     typeOpts+='<option value="line"'+(type==="line"?' selected':'')+'>Línies (evolució)</option>';
    }
    if(type==="cmap"&&typeOpts.indexOf('value="cmap"')<0)type="rank";
+   if(type==="line"&&(built.mapData||[]).length>10)type="rank";
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
@@ -6751,10 +6751,10 @@ async function renderVizPanel(){
     while(s.length>maxChars){
      var cut=s.lastIndexOf(" ",maxChars);
      if(cut<30)cut=maxChars;
-     titleLines.push(s.slice(0,cut));
+     titleLines.push({text:s.slice(0,cut),title:li===0});
      s=s.slice(cut).trim();
     }
-    if(s)titleLines.push(s);
+    if(s)titleLines.push({text:s,title:li===0});
    });
    var titleH=titleLines.length?Math.max(58,titleLines.length*17+10):0;
    var wrap=document.createElementNS("http://www.w3.org/2000/svg","g");
@@ -6766,7 +6766,7 @@ async function renderVizPanel(){
     bg.setAttribute("x","0");bg.setAttribute("y","0");bg.setAttribute("width",String(ow));bg.setAttribute("height",String(titleH));bg.setAttribute("fill","#fff");
     clone.insertBefore(bg,wrap);
     titleLines.forEach(function(line,idx){
-     addText(clone,12,18+idx*17,line,idx===0?13:11,idx===0?600:400,idx===0?"#0f172a":"#475569");
+     addText(clone,12,18+idx*17,line.text,line.title?13:11,line.title?600:400,line.title?"#0f172a":"#475569");
     });
     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH));
     clone.setAttribute("height",String(oh+titleH));
@@ -6835,8 +6835,15 @@ async function renderVizPanel(){
   var scaleMax=built.unitFactor===1000?1000:(built.unitFactor===100?100:maxVal);
 
   if(chartType==="bar"){
-   var baseY=430,topY=100,chartH=baseY-topY;
-   var gap=8,colW=Math.max(22,Math.min(64,(W-32-gap*(rows.length-1))/Math.max(1,rows.length)));
+   var many=rows.length>20;
+   var gap=many?10:8;
+   var colW=many?28:Math.max(22,Math.min(64,(W-32-gap*(rows.length-1))/Math.max(1,rows.length)));
+   var Wbar=Math.max(W,many?32+rows.length*(colW+gap):W);
+   var baseY=many?500:430,topY=100,chartH=baseY-topY;
+   var Hbar=many?700:H;
+   svg.setAttribute("viewBox","0 0 "+Wbar+" "+Hbar);
+   svg.setAttribute("width",String(Wbar));
+   svg.setAttribute("height",String(Hbar));
    rows.forEach(function(r,idx){
     var ratio=Math.max(0,Math.min(1,Number(r.val)/scaleMax));
     var bh=Math.max(2,Math.round(chartH*ratio));
@@ -6846,8 +6853,12 @@ async function renderVizPanel(){
     bar.setAttribute("x",String(x));bar.setAttribute("y",String(baseY-bh));
     bar.setAttribute("width",String(colW));bar.setAttribute("height",String(bh));bar.setAttribute("fill",col);
     svg.appendChild(bar);
-    addText(svg,x+colW/2,baseY-bh-7,Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1})+unitSymbol,11,400,"#0f172a").setAttribute("text-anchor","middle");
-    addText(svg,x+colW/2,baseY+18,String(r.label||r.id||"").slice(0,14),10,400,"#334155").setAttribute("text-anchor","middle");
+    addText(svg,x+colW/2,baseY-bh-7,Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1})+unitSymbol,10,400,"#0f172a").setAttribute("text-anchor","middle");
+    var lab=String(r.label||r.id||"");
+    if(lab.length>18)lab=lab.slice(0,17)+"…";
+    var lt=addText(svg,x+colW/2,baseY+20,lab,9,400,"#334155");
+    lt.setAttribute("text-anchor","start");
+    lt.setAttribute("transform","rotate(55 "+(x+colW/2)+" "+(baseY+20)+")");
    });
    downloadSvg(svg,"barres.svg");
    return;
