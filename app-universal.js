@@ -7109,6 +7109,28 @@ function drawLineHtml(builtObj,palette){
   setTimeout(function(){drawCmapLegend()},100);
   setTimeout(function(){drawCmapLegend()},500);
   try{
+   // VisualJS 1.4 genera per defecte un degradat que parteix d'una lluminositat
+   // del 97%, fet que deixa el primer color gairebé blanc. Per als mapes
+   // continus li proporcionem explícitament tota l'escala de colors.
+   if(window.VisualJS&&typeof VisualJS.func.colors==="function"){
+    if(!VisualJS.__tpOriginalColors)VisualJS.__tpOriginalColors=VisualJS.func.colors;
+    VisualJS.func.colors=function(cHexa,rang,atribut,clas,custcolors,id){
+     if(Array.isArray(custcolors)&&custcolors.length){
+      return VisualJS.__tpOriginalColors(cHexa,rang,atribut,clas,custcolors,id);
+     }
+     var n=Math.max(2,Number(rang)+1);
+     var hexes=paletteDiscrete(ctrl.palette,n);
+     VisualJS.__tpOriginalColors(cHexa,rang,atribut,clas,hexes,id);
+     return hexes.map(function(h){
+      var m=String(h).replace("#","");
+      return {
+       r:parseInt(m.slice(0,2),16),
+       g:parseInt(m.slice(2,4),16),
+       b:parseInt(m.slice(4,6),16)
+      };
+     });
+    };
+   }
    if(window.VisualJS&&VisualJS.container)delete VisualJS.container.vizChart;
    if(window.VisualJS)VisualJS.show=true;
    if(typeof visual==="function")visual(payload);
