@@ -3024,7 +3024,7 @@ async function renderVizPanel(){
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Quantils</option>' +
    '</select></label>' +
    (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
-   '<button type="button" id="vizExport" class="secondary">Desa imatge</button>';
+   '<button type="button" id="vizExport" class="secondary" style="width:9rem;height:38px;box-sizing:border-box">Desa imatge</button>';
  }
 
  function exportChartImage(){
