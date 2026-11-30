@@ -2602,19 +2602,31 @@ var VISUAL_MAP_FILES={
 function vizLoadScript(src){
  return new Promise(function(resolve,reject){
   var existing=document.querySelector('script[data-viz-src="'+src+'"],script[src="'+src+'"]');
-  if(existing){
-   if(existing.getAttribute("data-loaded")==="1")return resolve();
-   existing.addEventListener("load",function(){resolve()});
-   existing.addEventListener("error",function(){reject(new Error("No s'ha pogut carregar "+src))});
-   return;
+  var done=false,timer=null;
+  function ok(){
+   if(done)return; done=true;
+   if(timer)clearTimeout(timer);
+   resolve();
   }
-  var el=document.createElement("script");
-  el.src=src;
-  el.async=false;
-  el.setAttribute("data-viz-src",src);
-  el.onload=function(){el.setAttribute("data-loaded","1");resolve()};
-  el.onerror=function(){reject(new Error("No s'ha pogut carregar "+src))};
-  document.head.appendChild(el);
+  function fail(err){
+   if(done)return; done=true;
+   if(timer)clearTimeout(timer);
+   reject(err);
+  }
+  if(existing){
+   if(existing.getAttribute("data-loaded")==="1")return ok();
+   existing.addEventListener("load",ok,{once:true});
+   existing.addEventListener("error",function(){fail(new Error("No s'ha pogut carregar "+src))},{once:true});
+  }else{
+   var el=document.createElement("script");
+   el.src=src;
+   el.async=false;
+   el.setAttribute("data-viz-src",src);
+   el.onload=function(){el.setAttribute("data-loaded","1");ok()};
+   el.onerror=function(){fail(new Error("No s'ha pogut carregar "+src))};
+   document.head.appendChild(el);
+  }
+  timer=setTimeout(function(){fail(new Error("Temps excedit carregant "+src))},10000);
  });
 }
 
@@ -3552,7 +3564,8 @@ function drawLineHtml(builtObj,palette){
 
  try{
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
-  await ensureVisualLib(vizMapByForYear(yPref));
+  var preferredMap=built.geoLevel==="at"?vizMapByForYearAt(yPref):vizMapByForYear(yPref);
+  await ensureVisualLib(preferredMap);
  }catch(e){
   if(status)status.textContent="No s'ha pogut carregar Visual (Idescat): "+(e&&e.message?e.message:e);
   return;
