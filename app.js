@@ -3068,6 +3068,7 @@ async function renderVizPanel(){
    t.setAttribute("fill",fill||"#0f172a");
    t.textContent=String(text||"");
    svg.appendChild(t);
+   return t;
   }
 
   // Mapes i línies: utilitzem l'SVG que ja hi ha al gràfic.
