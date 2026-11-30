@@ -7339,6 +7339,12 @@ function drawLineHtml(builtObj,palette){
        var pk=paletteEl.value;
        var grad=picker.querySelector(".viz-palette-current-grad");
        var cur=picker.querySelector(".viz-palette-current");
+       var ep=paletteEndpointDefaults(pk);
+       var startColorEl=$("vizMapStartColor"),endColorEl=$("vizMapEndColor");
+       if(startColorEl)startColorEl.value=ep.start;
+       if(endColorEl)endColorEl.value=ep.end;
+       state.viz.mapStartColor=ep.start;
+       state.viz.mapEndColor=ep.end;
        if(grad)grad.style.background="linear-gradient(to right,"+paletteDiscrete(pk,5).join(",")+")";
        if(cur)cur.title=({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pk]||"Blaus";
        menu.style.display="none";
@@ -7348,6 +7354,9 @@ function drawLineHtml(builtObj,palette){
     }
    }
   }
+  ["vizMapStartColor","vizMapEndColor"].forEach(function(id){
+   var el=$(id);if(el)el.onchange=function(){redraw()};
+  });
   var intervalsEl=$("vizIntervals");
   if(intervalsEl){
    var applyIntervals=function(){
