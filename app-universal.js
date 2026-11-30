@@ -6317,9 +6317,16 @@ function vizMapByForYear(year){
  return "com";
 }
 
+function vizGetVisualJS(){
+ try{
+  if(typeof VisualJS!=="undefined"&&VisualJS)return VisualJS;
+ }catch(e){}
+ return window.VisualJS||null;
+}
 function vizMapReady(by){
  try{
-  var m=window.VisualJS&&VisualJS.map&&VisualJS.map[by];
+  var V=vizGetVisualJS();
+  var m=V&&V.map&&V.map[by];
   return !!(m&&m.area&&m.features&&m.features.length);
  }catch(e){return false}
 }
@@ -6351,16 +6358,21 @@ function vizResolveMapBy(year,geoLevel){
 }
 
 function vizEnsureMapNamespace(){
- window.VisualJS=window.VisualJS||{};
- if(!VisualJS.map)VisualJS.map={};
+ var V=vizGetVisualJS();
+ if(!V){
+  V={version:"1.4",show:true,old:false,fixed:null,width:500,bwidth:500,height:500,normal:500,scripts:[],map:{},container:{},pub:{},func:{}};
+  window.VisualJS=V;
+ }
+ if(!V.map)V.map={};
 }
 
 function vizAliasAmbitMaps(){
  try{
-  if(window.VisualJS&&VisualJS.map){
+  var V=vizGetVisualJS();
+  if(V&&V.map){
    // cat2023at.js registra at23; la clau Visual/documentació és at2023
-   if(VisualJS.map.at23&&!VisualJS.map.at2023)VisualJS.map.at2023=VisualJS.map.at23;
-   if(VisualJS.map.at2023&&!VisualJS.map.at23)VisualJS.map.at23=VisualJS.map.at2023;
+   if(V.map.at23&&!V.map.at2023)V.map.at2023=V.map.at23;
+   if(V.map.at2023&&!V.map.at23)V.map.at23=V.map.at2023;
   }
  }catch(e){}
 }
@@ -6371,8 +6383,9 @@ function vizLoadOneMap(key){
  vizEnsureMapNamespace();
  return vizLoadScriptFallback(rel).then(function(){
   vizAliasAmbitMaps();
-  if(!vizMapReady(key)&&key==="at2023"&&VisualJS.map&&VisualJS.map.at23){
-   VisualJS.map.at2023=VisualJS.map.at23;
+  var V=vizGetVisualJS();
+  if(!vizMapReady(key)&&key==="at2023"&&V&&V.map&&V.map.at23){
+   V.map.at2023=V.map.at23;
   }
   if(!vizMapReady(key)){
    throw new Error("Script "+rel+" carregat però VisualJS.map."+key+" no és vàlid");
@@ -6607,7 +6620,10 @@ async function renderVizPanel(){
   };
  }
 
+ if(status)status.textContent="Preparant dades per a la visualització…";
+ await new Promise(function(resolve){setTimeout(resolve,0)});
  var built=vizBuildComarcaShare(state.lastData,buildOptsFromState());
+ if(status)status.textContent="Dades preparades. Carregant mapa…";
  if(built.error){
   if(status)status.textContent=built.error;
   if($("vizChart"))$("vizChart").innerHTML="";
