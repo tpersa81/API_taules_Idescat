@@ -6820,16 +6820,17 @@ var sourceText="Font: Idescat.";
       grad.setAttribute("id",gradId);grad.setAttribute("x1","0");grad.setAttribute("x2","1");
       cols.forEach(function(col,i){var st=document.createElementNS("http://www.w3.org/2000/svg","stop");st.setAttribute("offset",String(i/(cols.length-1)));st.setAttribute("stop-color",col);grad.appendChild(st)});
       defs.appendChild(grad);legendG.appendChild(defs);
+      var legendX=320,legendW=250;
       var gr=document.createElementNS("http://www.w3.org/2000/svg","rect");
-      gr.setAttribute("x","12");gr.setAttribute("y",String(legendY-13));gr.setAttribute("width","360");gr.setAttribute("height","14");gr.setAttribute("fill","url(#"+gradId+")");gr.setAttribute("stroke","#ccc");legendG.appendChild(gr);
+      gr.setAttribute("x",String(legendX));gr.setAttribute("y",String(legendY-13));gr.setAttribute("width",String(legendW));gr.setAttribute("height","14");gr.setAttribute("fill","url(#"+gradId+")");gr.setAttribute("stroke","#ccc");legendG.appendChild(gr);
       var minE=Math.min.apply(null,valsExport),maxE=Math.max.apply(null,valsExport),decE=built.unitFactor===1?2:1;
-      addText(legendG,12,legendY+17,String(minE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155");
-      addText(legendG,372,legendY+17,String(maxE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155").setAttribute("text-anchor","end");
+      addText(legendG,legendX,legendY+17,String(minE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155");
+      addText(legendG,legendX+legendW,legendY+17,String(maxE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155").setAttribute("text-anchor","end");
      }
      clone.appendChild(legendG);
-     addText(clone,12,oh+titleH+35,sourceText,10,400,"#475569");
-     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH+72));
-     clone.setAttribute("height",String(oh+titleH+72));
+     addText(clone,12,oh+titleH+58,sourceText,10,400,"#475569");
+     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH+82));
+     clone.setAttribute("height",String(oh+titleH+82));
     }
     downloadSvg(clone,filename);
    }else{
@@ -7109,13 +7110,19 @@ function drawLineHtml(builtObj,palette){
   var fresh=document.createElement("div");
   fresh.id="vizChart";fresh.className="visual";
   fresh.style.minHeight="520px";fresh.style.width="100%";
-  if(chart.parentNode)chart.parentNode.replaceChild(fresh,chart);
+  if(chart.parentNode){
+   var mapWrap=document.createElement("div");
+   mapWrap.id="vizMapWrap";
+   mapWrap.style.cssText="display:block;width:100%;";
+   chart.parentNode.replaceChild(mapWrap,chart);
+   mapWrap.appendChild(fresh);
+  }
   var oldLegend=$("vizCmapLegend");
   if(oldLegend)oldLegend.remove();
   var legendHost=document.createElement("div");
   legendHost.id="vizCmapLegend";
-  legendHost.style.cssText="display:block;width:100%;";
-  if(fresh.parentNode)fresh.parentNode.insertBefore(legendHost,fresh.nextSibling);
+  legendHost.style.cssText="display:block;width:100%;margin:8px 0 0;";
+  if(fresh.parentNode)fresh.parentNode.appendChild(legendHost);
 
   state.viz._lastMetricTitle=built.metricTitle;
   state.viz._lastPeriodLabel=built.periodLabel;
@@ -7176,7 +7183,7 @@ function drawLineHtml(builtObj,palette){
    root.innerHTML="";
    var box=document.createElement("div");
    box.className="viz-cmap-legend";
-   box.style.cssText="position:absolute;left:320px;top:600px;width:250px;font:12px Arial,sans-serif;color:#334155;";
+   box.style.cssText="position:static;width:250px;margin:0 auto;font:12px Arial,sans-serif;color:#334155;";
    if(false){
     var title=document.createElement("div");
     title.textContent="Intervals";
