@@ -6470,7 +6470,7 @@ async function renderVizPanel(){
  function paletteBase(name){
   return ({blues:"#276DB3",greens:"#00B050",oranges:"#EC8C56",purples:"#D86DCD",reds:"#D20000"})[name]||"#276DB3";
  }
- function paletteHex(name){
+ function paletteHex(name,startColor,endColor){
   var target=paletteBase(name),out=[];
   // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
   // fins al color definit. Així el mínim del mapa sempre té color.
@@ -6481,7 +6481,7 @@ async function renderVizPanel(){
    reds:"#E88989",
    purples:"#D59BD1"
   }[name]||"#A8C7DE";
-  var a=hexToRgb(light),t=hexToRgb(target);
+  var a=hexToRgb(startColor||light),t=hexToRgb(endColor||target);
   for(var i=0;i<5;i++){
    var f=i/4;
    out.push(rgbHex(
@@ -6511,9 +6511,9 @@ async function renderVizPanel(){
   function h(x){var s=Math.max(0,Math.min(255,Math.round(x))).toString(16);return s.length<2?"0"+s:s}
   return "#"+h(r)+h(g)+h(b);
  }
- function paletteDiscrete(name,n){
+ function paletteDiscrete(name,n,startColor,endColor){
   n=Math.max(2,Number(n)||5);
-  var base=paletteHex(name),out=[];
+  var base=paletteHex(name,startColor,endColor),out=[];
   for(var i=0;i<n;i++){
    var t=n===1?0:i/(n-1);
    var p=t*(base.length-1),k=Math.min(base.length-2,Math.floor(p)),f=p-k;
@@ -6522,12 +6522,12 @@ async function renderVizPanel(){
   }
   return out;
  }
- function cmapGrouped(builtObj,palette,n){
+ function cmapGrouped(builtObj,palette,n,startColor,endColor){
   var territoryCount=(builtObj.mapData||[]).length;
   n=Math.max(2,Math.min(Math.max(2,territoryCount),Number(n)||5));
   var vals=(builtObj.mapData||[]).map(function(d){return Number(d.val)}).filter(Number.isFinite).sort(function(a,b){return a-b});
   if(!vals.length)return null;
-  var colors=paletteDiscrete(palette,n),labels=[],data=[],cuts=[];
+  var colors=paletteDiscrete(palette,n,startColor,endColor),labels=[],data=[],cuts=[];
   var dec=builtObj.unitFactor===1?2:1;
   if(vals[0]===vals[vals.length-1]){
    labels.push(Number(vals[0]).toLocaleString("ca-ES",{maximumFractionDigits:dec})+(builtObj.unitSymbol||""));
@@ -6553,6 +6553,17 @@ async function renderVizPanel(){
   });
   return {data:data,grouped:{label:labels,color:colors},range:[vals[0],vals[vals.length-1]]};
  }
+ function paletteEndpointDefaults(name){
+  return {
+   blues:{start:"#8FB9D8",end:"#276DB3"},
+   greens:{start:"#70CC9A",end:"#00B050"},
+   oranges:{start:"#E8AD88",end:"#EC8C56"},
+   reds:{start:"#E88989",end:"#D20000"},
+   purples:{start:"#D59BD1",end:"#D86DCD"}
+  }[name]||{start:"#8FB9D8",end:"#276DB3"};
+ }
+ function validColor(v){return /^#[0-9a-fA-F]{6}$/.test(String(v||""));}
+
  function refBarColor(palette){
   // neutre fosc + el mapa/ranking el distingeixen per patró
   if(palette==="reds"||palette==="oranges")return "#0f172a";
@@ -6579,7 +6590,9 @@ async function renderVizPanel(){
    numFilters:numFilters,
    denFilters:denFilters,
    mapScale:$("vizMapScale")&&$("vizMapScale").value?$("vizMapScale").value:(state.viz.mapScale||"continuous"),
-   mapIntervals:Number($("vizIntervals")&&$("vizIntervals").value)||Number(state.viz.mapIntervals)||5
+   mapIntervals:Number($("vizIntervals")&&$("vizIntervals").value)||Number(state.viz.mapIntervals)||5,
+   mapStartColor:$("vizMapStartColor")&&validColor($("vizMapStartColor").value)?$("vizMapStartColor").value:(state.viz.mapStartColor||paletteEndpointDefaults(state.viz.palette||"blues").start),
+   mapEndColor:$("vizMapEndColor")&&validColor($("vizMapEndColor").value)?$("vizMapEndColor").value:(state.viz.mapEndColor||paletteEndpointDefaults(state.viz.palette||"blues").end)
   };
  }
 
@@ -6622,6 +6635,9 @@ async function renderVizPanel(){
   }).join("");
   var type=state.viz.type||"cmap";
   var pal=state.viz.palette||"blues";
+  var palEnds=paletteEndpointDefaults(pal);
+  var mapStartColor=validColor(state.viz.mapStartColor)?state.viz.mapStartColor:palEnds.start;
+  var mapEndColor=validColor(state.viz.mapEndColor)?state.viz.mapEndColor:palEnds.end;
   var mapScale=state.viz.mapScale||"continuous";
   var hasMetric=!!(built.metricDims&&built.metricDims.length);
   var unit=hasMetric?(state.viz.unit||"percent"):"units";
@@ -6689,6 +6705,7 @@ async function renderVizPanel(){
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Quantils</option>' +
    '</select></label>' +
    (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
+   (type==="cmap"?'<label>Color inicial<input id="vizMapStartColor" type="color" value="'+esc(mapStartColor)+'" title="Color mínim de l’escala"></label><label>Color final<input id="vizMapEndColor" type="color" value="'+esc(mapEndColor)+'" title="Color màxim de l’escala"></label>':'')+
    '<button type="button" id="vizExport" class="secondary" style="width:9rem;height:38px;box-sizing:border-box">Desa imatge</button>';
  }
 
@@ -7097,6 +7114,8 @@ function drawLineHtml(builtObj,palette){
   state.viz.mapScale=ctrl.mapScale==="intervals"?"intervals":"continuous";
   var maxVizIntervals=Math.max(2,(built.mapData||[]).length);
   state.viz.mapIntervals=Math.max(2,Math.min(maxVizIntervals,Number(ctrl.mapIntervals)||5));
+  state.viz.mapStartColor=ctrl.mapStartColor;
+  state.viz.mapEndColor=ctrl.mapEndColor;
   state.viz.numFilters=ctrl.numFilters;
   state.viz.denFilters=ctrl.denFilters;
 
@@ -7186,7 +7205,7 @@ function drawLineHtml(builtObj,palette){
    }
   }catch(e){}
 
-  var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5):null;
+  var groupedCmap=ctrl.mapScale==="intervals"?cmapGrouped(built,ctrl.palette,state.viz.mapIntervals||5,ctrl.mapStartColor,ctrl.mapEndColor):null;
   // Fem una còpia dels colors abans de cridar VisualJS: la llibreria pot modificar el payload.
   var legendColors=groupedCmap&&groupedCmap.grouped&&Array.isArray(groupedCmap.grouped.color)?groupedCmap.grouped.color.slice():[];
   function drawCmapLegend(){
@@ -7231,7 +7250,7 @@ function drawLineHtml(builtObj,palette){
     title.style.cssText="font-weight:600;margin-bottom:5px;";
     box.appendChild(title);
     var grad=document.createElement("div");
-    grad.style.cssText="height:14px;width:250px;box-sizing:border-box;border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5).join(",")+");";
+    grad.style.cssText="height:14px;width:250px;box-sizing:border-box;border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5,ctrl.mapStartColor,ctrl.mapEndColor).join(",")+");";
     box.appendChild(grad);
     var labels=document.createElement("div");
     labels.style.cssText="display:flex;justify-content:space-between;width:250px;box-sizing:border-box;";
@@ -7268,7 +7287,7 @@ function drawLineHtml(builtObj,palette){
       return VisualJS.__tpOriginalColors(cHexa,rang,atribut,clas,custcolors,id);
      }
      var n=Math.max(2,Number(rang)+1);
-     var hexes=paletteDiscrete(ctrl.palette,n);
+     var hexes=paletteDiscrete(ctrl.palette,n,ctrl.mapStartColor,ctrl.mapEndColor);
      VisualJS.__tpOriginalColors(cHexa,rang,atribut,clas,hexes,id);
      return hexes.map(function(h){
       var m=String(h).replace("#","");
