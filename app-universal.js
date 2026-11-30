@@ -6061,7 +6061,7 @@ function vizFiltersComplete(filters,metricDims){
  return metricDims.every(function(d){return filters[d.id]!=null&&String(filters[d.id])!==""});
 }
 
-function vizMetricTitle(metricDims,numFilters,denFilters,unit){
+function vizMetricTitle(metricDims,numFilters,denFilters){
  function part(filters){
   return metricDims.map(function(d){
    return vizCatLabel(d,filters[d.id]);
@@ -6069,8 +6069,7 @@ function vizMetricTitle(metricDims,numFilters,denFilters,unit){
  }
  var num=part(numFilters);
  if(!denFilters)return num;
- var suffix=unit==="percent"?" (%)":(unit==="permil"?" (‰)":"");
- return num+" / "+part(denFilters)+suffix;
+ return num+" / "+part(denFilters)+" (%)";
 }
 
 function vizDetectPercent(ds,det,fixedDims){
@@ -6211,7 +6210,7 @@ function vizBuildComarcaShare(ds,opts){
  if(!mapData.length&&!rankData.length)return {error:"No s'han pogut calcular valors territorials amb la mètrica i el període seleccionats."};
 
  var metricTitle=metricDims.length
-  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null,unit)
+  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null)
   :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
  var supportsMap=geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at";
  return {
@@ -6260,31 +6259,19 @@ var VISUAL_MAP_FILES={
 function vizLoadScript(src){
  return new Promise(function(resolve,reject){
   var existing=document.querySelector('script[data-viz-src="'+src+'"],script[src="'+src+'"]');
-  var done=false,timer=null;
-  function ok(){
-   if(done)return; done=true;
-   if(timer)clearTimeout(timer);
-   resolve();
-  }
-  function fail(err){
-   if(done)return; done=true;
-   if(timer)clearTimeout(timer);
-   reject(err);
-  }
   if(existing){
-   if(existing.getAttribute("data-loaded")==="1")return ok();
-   existing.addEventListener("load",ok,{once:true});
-   existing.addEventListener("error",function(){fail(new Error("No s'ha pogut carregar "+src))},{once:true});
-  }else{
-   var el=document.createElement("script");
-   el.src=src;
-   el.async=false;
-   el.setAttribute("data-viz-src",src);
-   el.onload=function(){el.setAttribute("data-loaded","1");ok()};
-   el.onerror=function(){fail(new Error("No s'ha pogut carregar "+src))};
-   document.head.appendChild(el);
+   if(existing.getAttribute("data-loaded")==="1")return resolve();
+   existing.addEventListener("load",function(){resolve()});
+   existing.addEventListener("error",function(){reject(new Error("No s'ha pogut carregar "+src))});
+   return;
   }
-  timer=setTimeout(function(){fail(new Error("Temps excedit carregant "+src))},10000);
+  var el=document.createElement("script");
+  el.src=src;
+  el.async=false;
+  el.setAttribute("data-viz-src",src);
+  el.onload=function(){el.setAttribute("data-loaded","1");resolve()};
+  el.onerror=function(){reject(new Error("No s'ha pogut carregar "+src))};
+  document.head.appendChild(el);
  });
 }
 
@@ -6317,16 +6304,9 @@ function vizMapByForYear(year){
  return "com";
 }
 
-function vizGetVisualJS(){
- try{
-  if(typeof VisualJS!=="undefined"&&VisualJS)return VisualJS;
- }catch(e){}
- return window.VisualJS||null;
-}
 function vizMapReady(by){
  try{
-  var V=vizGetVisualJS();
-  var m=V&&V.map&&V.map[by];
+  var m=window.VisualJS&&VisualJS.map&&VisualJS.map[by];
   return !!(m&&m.area&&m.features&&m.features.length);
  }catch(e){return false}
 }
@@ -6358,21 +6338,16 @@ function vizResolveMapBy(year,geoLevel){
 }
 
 function vizEnsureMapNamespace(){
- var V=vizGetVisualJS();
- if(!V){
-  V={version:"1.4",show:true,old:false,fixed:null,width:500,bwidth:500,height:500,normal:500,scripts:[],map:{},container:{},pub:{},func:{}};
-  window.VisualJS=V;
- }
- if(!V.map)V.map={};
+ window.VisualJS=window.VisualJS||{};
+ if(!VisualJS.map)VisualJS.map={};
 }
 
 function vizAliasAmbitMaps(){
  try{
-  var V=vizGetVisualJS();
-  if(V&&V.map){
+  if(window.VisualJS&&VisualJS.map){
    // cat2023at.js registra at23; la clau Visual/documentació és at2023
-   if(V.map.at23&&!V.map.at2023)V.map.at2023=V.map.at23;
-   if(V.map.at2023&&!V.map.at23)V.map.at23=V.map.at2023;
+   if(VisualJS.map.at23&&!VisualJS.map.at2023)VisualJS.map.at2023=VisualJS.map.at23;
+   if(VisualJS.map.at2023&&!VisualJS.map.at23)VisualJS.map.at23=VisualJS.map.at2023;
   }
  }catch(e){}
 }
@@ -6383,9 +6358,8 @@ function vizLoadOneMap(key){
  vizEnsureMapNamespace();
  return vizLoadScriptFallback(rel).then(function(){
   vizAliasAmbitMaps();
-  var V=vizGetVisualJS();
-  if(!vizMapReady(key)&&key==="at2023"&&V&&V.map&&V.map.at23){
-   V.map.at2023=V.map.at23;
+  if(!vizMapReady(key)&&key==="at2023"&&VisualJS.map&&VisualJS.map.at23){
+   VisualJS.map.at2023=VisualJS.map.at23;
   }
   if(!vizMapReady(key)){
    throw new Error("Script "+rel+" carregat però VisualJS.map."+key+" no és vàlid");
@@ -6397,7 +6371,7 @@ function vizLoadOneMap(key){
 function ensureVisualLib(preferredBy){
  preferredBy=preferredBy||"com2025";
  if(typeof window.visual==="function"&&vizMapReady(preferredBy))return Promise.resolve();
- if(typeof window.visual==="function"&&vizResolveMapBy(2026,/^at/.test(preferredBy)?"at":(preferredBy==="mun"?"mun":(preferredBy==="prov"?"prov":"com"))))return Promise.resolve();
+ if(typeof window.visual==="function"&&vizResolveMapBy(2026))return Promise.resolve();
  if(visualLibPromise)return visualLibPromise;
 
  visualLibPromise=Promise.resolve()
@@ -6409,36 +6383,30 @@ function ensureVisualLib(preferredBy){
    return vizLoadScriptFallback("maps/visual.maps.js");
   })
   .then(function(){
-   // Carrega només el mapa necessari i, si cal, els seus substituts.
-   // Evitem carregar tots els mapes: alguns fitxers antics poden trigar o no respondre.
-   var keys;
-   if(/^at/.test(preferredBy)) keys=[preferredBy,"at2025","at2023","at"];
-   else if(preferredBy==="mun") keys=["mun"];
-   else if(preferredBy==="prov") keys=["prov"];
-   else keys=[preferredBy,"com2025","com2023","com2015","com"];
+   // Carrega el mapa preferit primer i després la resta (best-effort)
+   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
+   var uniq=[],seen={};
+   keys.forEach(function(k){if(!seen[k]&&VISUAL_MAP_FILES[k]){seen[k]=true;uniq.push(k)}});
    var loaded=[];
-   function tryMap(i){
-    if(i>=keys.length)return Promise.resolve(loaded);
-    var k=keys[i];
-    if(vizMapReady(k))return Promise.resolve(loaded);
-    return vizLoadOneMap(k).then(function(){loaded.push(k);return loaded}).catch(function(err){
-     console.warn(err);
-     return tryMap(i+1);
+   var chain=Promise.resolve();
+   uniq.forEach(function(k){
+    chain=chain.then(function(){
+     return vizLoadOneMap(k).then(function(){loaded.push(k)}).catch(function(err){
+      console.warn(err);
+      return null;
+     });
     });
-   }
-   return tryMap(0);
+   });
+   return chain.then(function(){return loaded});
   })
   .then(function(loaded){
-   var V=vizGetVisualJS();
-   if(typeof window.visual!=="function"&&V&&typeof V.load==="function"){
-    window.visual=function(o){return V.load(o)};
+   if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function"){
+    window.visual=function(o){return VisualJS.load(o)};
    }
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
-   var geoCheck=/^at/.test(preferredBy)?"at":(preferredBy==="mun"?"mun":(preferredBy==="prov"?"prov":"com"));
-   if(!vizResolveMapBy(2026,geoCheck)){
-    var V=vizGetVisualJS();
-    var have=V&&V.map?Object.keys(V.map).join(", "):"(cap)";
-    throw new Error("Cap mapa disponible per a "+geoCheck+". Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
+   if(!vizResolveMapBy(2026)){
+    var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
+    throw new Error("Cap mapa de comarques disponible. Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
    }
   })
   .catch(function(e){visualLibPromise=null;throw e});
@@ -6622,10 +6590,7 @@ async function renderVizPanel(){
   };
  }
 
- if(status)status.textContent="Preparant dades per a la visualització…";
- await new Promise(function(resolve){setTimeout(resolve,0)});
  var built=vizBuildComarcaShare(state.lastData,buildOptsFromState());
- if(status)status.textContent="Dades preparades. Carregant mapa…";
  if(built.error){
   if(status)status.textContent=built.error;
   if($("vizChart"))$("vizChart").innerHTML="";
@@ -7026,7 +6991,7 @@ function drawLineHtml(builtObj,palette){
   state.viz._lastPeriodLabel=built.periodLabel;
   state.viz._lastUnitLabel=built.unitLabel||"";
   if(status){
-   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+(built.unitLabel||"")+
+   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+built.n+" unitats · "+(built.unitLabel||"")+
     (built.skipped?" · "+built.skipped+" sense dades":"")+
     (ctrl.type==="cmap"?" · mapa "+(vizResolveMapBy(vizPeriodYear(built.periodLabel,built.periodCode),built.geoLevel)||built.geoLevel):"");
   }
@@ -7270,15 +7235,7 @@ function drawLineHtml(builtObj,palette){
 
  try{
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
-  var preferredMap=built.geoLevel==="at"?vizMapByForYearAt(yPref):vizMapByForYear(yPref);
-  await Promise.race([
-   ensureVisualLib(preferredMap),
-   new Promise(function(_,reject){
-    setTimeout(function(){reject(new Error("Temps excedit carregant Visual d'Idescat."))},15000);
-   })
-  ]);
-  var resolvedMap=vizResolveMapBy(yPref,built.geoLevel);
-  if(!resolvedMap)throw new Error("Mapa no disponible per a "+(built.geoLevel||"com")+" ("+(yPref!=null?yPref:"any desconegut")+").");
+  await ensureVisualLib(vizMapByForYear(yPref));
  }catch(e){
   if(status)status.textContent="No s'ha pogut carregar Visual (Idescat): "+(e&&e.message?e.message:e);
   return;
