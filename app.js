@@ -2382,7 +2382,7 @@ function vizMetricTitle(metricDims,numFilters,denFilters,unit){
  }
  var num=part(numFilters);
  if(!denFilters)return num;
- var suffix=unit==="percent"?" (%)":(unit==="permil"?" (‰":"");
+ var suffix=unit==="percent"?" (%)":(unit==="permil"?" (‰)":"");
  return num+" / "+part(denFilters)+suffix;
 }
 
