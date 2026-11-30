@@ -6102,9 +6102,10 @@ function vizBuildComarcaShare(ds,opts){
  opts=opts||{};
  var det=vizDetectDims(ds);
  var hasGeo=!!det.geoDim;
- var geoLevel=hasGeo?(det.geoLevel||vizGeoLevel(det.geoDim)||"com"):"";
  var metricDims=vizMetricDims(det);
  var fixedDims=vizFixedDims(det);
+ // La geografia és opcional: només el mapa necessita una dimensió territorial.
+ var geoLevel=hasGeo?(det.geoLevel||vizGeoLevel(det.geoDim)||"com"):"";
  if(!metricDims.length&&!fixedDims.length)return {error:"No s'han trobat dimensions de mètrica a la taula."};
 
  var periods=vizAllPeriods(det);
