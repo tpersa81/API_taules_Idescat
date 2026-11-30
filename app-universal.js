@@ -6779,7 +6779,7 @@ async function renderVizPanel(){
   if(!items.length){alert("No hi ha res a exportar.");return}
 
   var W=960,rowH=30,headerH=24+([tableTitle,metricTitle,periodTitle].filter(Boolean).length)*18+16;
-  var H=headerH+items.length*rowH+20;
+  var H=chartType==="bar"?headerH+360:headerH+items.length*rowH+20;
   var s=document.createElementNS("http://www.w3.org/2000/svg","svg");
   s.setAttribute("xmlns","http://www.w3.org/2000/svg");
   s.setAttribute("viewBox","0 0 "+W+" "+H);
@@ -6790,39 +6790,49 @@ async function renderVizPanel(){
   [[tableTitle,"600 14px sans-serif","#0f172a"],[metricTitle,"12px sans-serif","#334155"],[periodTitle,"12px sans-serif","#64748b"]].forEach(function(row){
    if(!row[0])return;
    var t=document.createElementNS("http://www.w3.org/2000/svg","text");
-   t.setAttribute("x","16");t.setAttribute("y",String(y));t.setAttribute("font",row[1]);t.setAttribute("font-family","sans-serif");
+   t.setAttribute("x","16");t.setAttribute("y",String(y));t.setAttribute("font-family","sans-serif");
    t.setAttribute("font-size",row[1].indexOf("14px")>=0?"14":"12");t.setAttribute("font-weight",row[1].indexOf("600")>=0?"600":"400");
    t.setAttribute("fill",row[2]);t.textContent=row[0];s.appendChild(t);y+=18;
   });
-  y=headerH;
-  items.forEach(function(item){
-   var label="",value="",pct=0,color="#2b527b";
-   if(chartType==="rank"){
-    label=(item.querySelector(".viz-rank-lab")||{}).textContent||"";
-    value=(item.querySelector(".viz-rank-val")||{}).textContent||"";
-    var rb=item.querySelector(".viz-rank-bar");
-    pct=rb&&rb.style.width?parseFloat(rb.style.width):0;
-    color=rb&&rb.style.background||color;
-   }else{
-    label=(item.querySelector(".viz-bar-lab")||{}).textContent||"";
-    value=(item.querySelector(".viz-bar-val")||{}).textContent||"";
+  if(chartType==="bar"){
+   var baseY=H-78,chartTop=headerH+20,chartH=baseY-chartTop;
+   var gap=8,colW=Math.max(22,Math.min(64,(W-32-gap*(items.length-1))/Math.max(1,items.length)));
+   items.forEach(function(item,idx){
+    var label=(item.querySelector(".viz-bar-lab")||{}).textContent||"";
+    var value=(item.querySelector(".viz-bar-val")||{}).textContent||"";
     var bf=item.querySelector(".viz-bar-fill");
     var bh=bf&&bf.style.height?parseFloat(bf.style.height):0;
-    pct=Math.max(0,Math.min(100,bh/220*100));
-    color=bf&&bf.style.background||color;
-   }
-   var tl=document.createElementNS("http://www.w3.org/2000/svg","text");
-   tl.setAttribute("x","16");tl.setAttribute("y",String(y));tl.setAttribute("font-size","12");tl.setAttribute("font-family","sans-serif");
-   tl.setAttribute("fill","#0f172a");tl.textContent=label.trim().slice(0,42);s.appendChild(tl);
-   var track=document.createElementNS("http://www.w3.org/2000/svg","rect");
-   track.setAttribute("x","250");track.setAttribute("y",String(y-12));track.setAttribute("width","520");track.setAttribute("height","12");track.setAttribute("fill","#e2e8f0");s.appendChild(track);
-   var fill=document.createElementNS("http://www.w3.org/2000/svg","rect");
-   fill.setAttribute("x","250");fill.setAttribute("y",String(y-12));fill.setAttribute("width",String(520*pct/100));fill.setAttribute("height","12");fill.setAttribute("fill",color);s.appendChild(fill);
-   var tv=document.createElementNS("http://www.w3.org/2000/svg","text");
-   tv.setAttribute("x","920");tv.setAttribute("y",String(y));tv.setAttribute("text-anchor","end");tv.setAttribute("font-size","12");tv.setAttribute("font-family","sans-serif");tv.setAttribute("fill","#0f172a");tv.textContent=value;s.appendChild(tv);
-   y+=rowH;
-  });
+    var color=bf&&bf.style.background||"#2b527b";
+    var bhPx=Math.max(2,Math.min(chartH,bh/220*chartH));
+    var x=16+idx*(colW+gap);
+    var bar=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    bar.setAttribute("x",String(x));bar.setAttribute("y",String(baseY-bhPx));bar.setAttribute("width",String(colW));bar.setAttribute("height",String(bhPx));bar.setAttribute("fill",color);s.appendChild(bar);
+    var tv=document.createElementNS("http://www.w3.org/2000/svg","text");
+    tv.setAttribute("x",String(x+colW/2));tv.setAttribute("y",String(baseY-bhPx-6));tv.setAttribute("text-anchor","middle");tv.setAttribute("font-size","11");tv.setAttribute("font-family","sans-serif");tv.setAttribute("fill","#0f172a");tv.textContent=value;s.appendChild(tv);
+    var tl=document.createElementNS("http://www.w3.org/2000/svg","text");
+    tl.setAttribute("x",String(x+colW/2));tl.setAttribute("y",String(baseY+16));tl.setAttribute("text-anchor","middle");tl.setAttribute("font-size","10");tl.setAttribute("font-family","sans-serif");tl.setAttribute("fill","#334155");tl.textContent=label.trim().slice(0,12);s.appendChild(tl);
+   });
+  }else{
+   y=headerH;
+   items.forEach(function(item){
+    var label=(item.querySelector(".viz-rank-lab")||{}).textContent||"";
+    var value=(item.querySelector(".viz-rank-val")||{}).textContent||"";
+    var rb=item.querySelector(".viz-rank-bar");
+    var pct=rb&&rb.style.width?parseFloat(rb.style.width):0;
+    var color=rb&&rb.style.background||"#2b527b";
+    var tl=document.createElementNS("http://www.w3.org/2000/svg","text");
+    tl.setAttribute("x","16");tl.setAttribute("y",String(y));tl.setAttribute("font-size","12");tl.setAttribute("font-family","sans-serif");tl.setAttribute("fill","#0f172a");tl.textContent=label.trim().slice(0,42);s.appendChild(tl);
+    var track=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    track.setAttribute("x","250");track.setAttribute("y",String(y-12));track.setAttribute("width","520");track.setAttribute("height","12");track.setAttribute("fill","#e2e8f0");s.appendChild(track);
+    var fill=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    fill.setAttribute("x","250");fill.setAttribute("y",String(y-12));fill.setAttribute("width",String(520*pct/100));fill.setAttribute("height","12");fill.setAttribute("fill",color);s.appendChild(fill);
+    var tv=document.createElementNS("http://www.w3.org/2000/svg","text");
+    tv.setAttribute("x","920");tv.setAttribute("y",String(y));tv.setAttribute("text-anchor","end");tv.setAttribute("font-size","12");tv.setAttribute("font-family","sans-serif");tv.setAttribute("fill","#0f172a");tv.textContent=value;s.appendChild(tv);
+    y+=rowH;
+   });
+  }
   downloadSvg(s,chartType==="bar"?"barres.svg":"ranking.svg");
+
  }
 
  function drawRankHtml(rows,title,palette,mode){
