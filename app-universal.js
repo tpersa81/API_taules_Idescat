@@ -6686,48 +6686,36 @@ async function renderVizPanel(){
   var tableTitle=vizTableTitle();
   var metricTitle=(state.viz&&state.viz._lastMetricTitle)||"";
   var periodTitle=(state.viz&&state.viz._lastPeriodLabel)||"";
-
-  var svg=root.querySelector("svg");
-  if(svg){
-   var clone=svg.cloneNode(true);
-   clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  var chartType=(state.viz&&state.viz.type)||"";
+  
+  function downloadSvg(svg,filename){
+   svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
    var origEls=svg.querySelectorAll("*");
-   var cloneEls=clone.querySelectorAll("*");
-   for(var i=0;i<origEls.length&&i<cloneEls.length;i++){
-    var cs=window.getComputedStyle(origEls[i]);
-    if(cs.fill&&cs.fill!=="none")cloneEls[i].setAttribute("fill",cs.fill);
-    if(cs.stroke&&cs.stroke!=="none")cloneEls[i].setAttribute("stroke",cs.stroke);
-    if(cs.strokeWidth)cloneEls[i].setAttribute("stroke-width",cs.strokeWidth);
-    if(cs.opacity&&cs.opacity!=="1")cloneEls[i].setAttribute("opacity",cs.opacity);
+   for(var i=0;i<origEls.length;i++){
+    try{
+     var cs=window.getComputedStyle(origEls[i]);
+     if(cs.fill&&cs.fill!=="none")origEls[i].setAttribute("fill",cs.fill);
+     if(cs.stroke&&cs.stroke!=="none")origEls[i].setAttribute("stroke",cs.stroke);
+     if(cs.strokeWidth)origEls[i].setAttribute("stroke-width",cs.strokeWidth);
+     if(cs.opacity&&cs.opacity!=="1")origEls[i].setAttribute("opacity",cs.opacity);
+    }catch(e){}
    }
-   var w=svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.width?svg.viewBox.baseVal.width:(svg.clientWidth||900);
-   var h=svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.height?svg.viewBox.baseVal.height:(svg.clientHeight||700);
-   // Font com a la llegenda de Visual (si es pot llegir del DOM)
-   var legendEl=root.querySelector("text, .VisualJSlegend text, #vizChart text");
-   var legendFont="Arial, Helvetica, sans-serif";
-   var legendSize="11px";
-   try{
-    if(legendEl){
-     var lcs=window.getComputedStyle(legendEl);
-     if(lcs.fontFamily)legendFont=lcs.fontFamily;
-     if(lcs.fontSize)legendSize=lcs.fontSize;
-    }
-   }catch(e){}
+   var w=svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.width?svg.viewBox.baseVal.width:(svg.clientWidth||960);
+   var h=svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.height?svg.viewBox.baseVal.height:(svg.clientHeight||600);
    function wrapTitleLines(text,maxChars){
     text=String(text||"").trim();
     if(!text)return [];
     if(text.length<=maxChars)return [text];
     var words=text.split(/\s+/),lines=[],cur="";
-    words.forEach(function(w){
-     if(!cur){cur=w;return}
-     if((cur+" "+w).length<=maxChars)cur+=" "+w;
-     else{lines.push(cur);cur=w}
+    words.forEach(function(word){
+     if(!cur){cur=word;return}
+     if((cur+" "+word).length<=maxChars)cur+=" "+word;
+     else{lines.push(cur);cur=word}
     });
     if(cur)lines.push(cur);
     return lines;
    }
-   var outW=Math.max(w,960);
-   var maxChars=Math.max(40,Math.floor(outW/8.2));
+   var outW=Math.max(w,960),maxChars=Math.max(40,Math.floor(outW/8.2));
    var lines=[].concat(
     wrapTitleLines(tableTitle,maxChars),
     wrapTitleLines(metricTitle,maxChars),
@@ -6735,71 +6723,106 @@ async function renderVizPanel(){
    ).filter(Boolean);
    var lineH=16,titleH=14+lines.length*lineH+12;
    var gWrap=document.createElementNS("http://www.w3.org/2000/svg","g");
-   while(clone.firstChild)gWrap.appendChild(clone.firstChild);
+   while(svg.firstChild)gWrap.appendChild(svg.firstChild);
    gWrap.setAttribute("transform","translate(0,"+titleH+")");
    var bg=document.createElementNS("http://www.w3.org/2000/svg","rect");
    bg.setAttribute("x","0");bg.setAttribute("y","0");
    bg.setAttribute("width",String(outW));bg.setAttribute("height",String(h+titleH));
    bg.setAttribute("fill","#ffffff");
-   clone.appendChild(bg);
+   svg.appendChild(bg);
    lines.forEach(function(line,li){
-    var text=document.createElementNS("http://www.w3.org/2000/svg","text");
-    text.setAttribute("x","12");
-    text.setAttribute("y",String(18+li*lineH));
-    text.setAttribute("fill","#0f172a");
-    text.setAttribute("font-size",legendSize);
-    text.setAttribute("font-family",legendFont);
-    text.setAttribute("font-weight",li===0?"600":"400");
-    text.textContent=line;
-    clone.appendChild(text);
+    var t=document.createElementNS("http://www.w3.org/2000/svg","text");
+    t.setAttribute("x","12");t.setAttribute("y",String(18+li*lineH));
+    t.setAttribute("fill","#0f172a");t.setAttribute("font-size","11px");
+    t.setAttribute("font-family","Arial, Helvetica, sans-serif");
+    t.setAttribute("font-weight",li===0?"600":"400");t.textContent=line;
+    svg.appendChild(t);
    });
-   clone.appendChild(gWrap);
-   clone.setAttribute("viewBox","0 0 "+outW+" "+(h+titleH));
-   clone.setAttribute("width",String(outW));
-   clone.setAttribute("height",String(h+titleH));
-   var ser=new XMLSerializer().serializeToString(clone);
-   if(ser.indexOf("<?xml")!==0)ser='<?xml version="1.0" encoding="UTF-8"?>\n'+ser;
+   svg.appendChild(gWrap);
+   svg.setAttribute("viewBox","0 0 "+outW+" "+(h+titleH));
+   svg.setAttribute("width",String(outW));svg.setAttribute("height",String(h+titleH));
+   var ser=new XMLSerializer().serializeToString(svg);
+   if(ser.indexOf("<?xml")!==0)ser='<?xml version="1.0" encoding="UTF-8"?>\\n'+ser;
    var blob=new Blob([ser],{type:"image/svg+xml;charset=utf-8"});
-   var url=URL.createObjectURL(blob);
-   var a=document.createElement("a");a.href=url;a.download="mapa-comarques.svg";a.click();
+   var url=URL.createObjectURL(blob),a=document.createElement("a");
+   a.href=url;a.download=filename;a.click();
    setTimeout(function(){URL.revokeObjectURL(url)},2000);
+  }
+
+  // Mapes i gràfics de línies ja són SVG.
+  var svg=root.querySelector("svg");
+  if(svg){
+   var clone=svg.cloneNode(true);
+   var mapName="mapa-comarques.svg";
+   var geo=String((typeof built!=="undefined"&&built&&built.geoLevel)||"").toLowerCase();
+   if(chartType==="cmap"){
+    if(geo.indexOf("prov")>=0)mapName="mapa-provincies.svg";
+    else if(geo.indexOf("mun")>=0)mapName="mapa-municipis.svg";
+    else if(geo.indexOf("at")>=0||geo.indexOf("comarc")>=0)mapName="mapa-comarques.svg";
+    downloadSvg(clone,mapName);
+   }else if(chartType==="line"){
+    downloadSvg(clone,"linies.svg");
+   }else{
+    downloadSvg(clone,"visualitzacio.svg");
+   }
    return;
   }
-  var rows=root.querySelectorAll(".viz-rank-row");
-  if(!rows.length){alert("No hi ha res a exportar.");return}
-  // Un sol bloc de títol (sense duplicar el del DOM)
-  var w=960,rowH=22,headerH=24+([tableTitle,metricTitle,periodTitle].filter(Boolean).length)*18+16;
-  var h=headerH+rows.length*rowH+16;
-  var c=document.createElement("canvas");c.width=w;c.height=h;
-  var ctx=c.getContext("2d");
-  ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+
+  // Ranking i barres es construeixen com HTML; els exportem també a SVG.
+  var rankRows=root.querySelectorAll(".viz-rank-row");
+  var barCols=root.querySelectorAll(".viz-bar-col");
+  if(chartType!=="rank"&&!chartType!=="bar"){
+   alert("No hi ha res a exportar.");
+   return;
+  }
+  var items=chartType==="bar"?barCols:rankRows;
+  if(!items.length){alert("No hi ha res a exportar.");return}
+
+  var W=960,rowH=30,headerH=24+([tableTitle,metricTitle,periodTitle].filter(Boolean).length)*18+16;
+  var H=headerH+items.length*rowH+20;
+  var s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  s.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  s.setAttribute("viewBox","0 0 "+W+" "+H);
+  s.setAttribute("width",String(W));s.setAttribute("height",String(H));
+  var bg=document.createElementNS("http://www.w3.org/2000/svg","rect");
+  bg.setAttribute("width",W);bg.setAttribute("height",H);bg.setAttribute("fill","#fff");s.appendChild(bg);
   var y=22;
   [[tableTitle,"600 14px sans-serif","#0f172a"],[metricTitle,"12px sans-serif","#334155"],[periodTitle,"12px sans-serif","#64748b"]].forEach(function(row){
    if(!row[0])return;
-   ctx.font=row[1];ctx.fillStyle=row[2];
-   ctx.fillText(row[0],16,y);y+=18;
+   var t=document.createElementNS("http://www.w3.org/2000/svg","text");
+   t.setAttribute("x","16");t.setAttribute("y",String(y));t.setAttribute("font",row[1]);t.setAttribute("font-family","sans-serif");
+   t.setAttribute("font-size",row[1].indexOf("14px")>=0?"14":"12");t.setAttribute("font-weight",row[1].indexOf("600")>=0?"600":"400");
+   t.setAttribute("fill",row[2]);t.textContent=row[0];s.appendChild(t);y+=18;
   });
   y=headerH;
-  ctx.font="12px sans-serif";
-  rows.forEach(function(row){
-   var lab=(row.querySelector(".viz-rank-lab")||{}).textContent||"";
-   var val=(row.querySelector(".viz-rank-val")||{}).textContent||"";
-   var bar=row.querySelector(".viz-rank-bar");
-   var pct=bar&&bar.style.width?parseFloat(bar.style.width):0;
-   ctx.fillStyle=row.classList.contains("viz-rank-ref")?"#0f172a":"#0f172a";
-   ctx.textAlign="left";ctx.fillText(lab.trim().slice(0,34),16,y);
-   ctx.fillStyle="#e2e8f0";ctx.fillRect(250,y-10,520,12);
-   ctx.fillStyle=(bar&&bar.style.background)||"#2b527b";
-   ctx.fillRect(250,y-10,520*(pct/100),12);
-   ctx.fillStyle="#0f172a";ctx.textAlign="right";ctx.fillText(val,920,y);ctx.textAlign="left";
+  items.forEach(function(item){
+   var label="",value="",pct=0,color="#2b527b";
+   if(chartType==="rank"){
+    label=(item.querySelector(".viz-rank-lab")||{}).textContent||"";
+    value=(item.querySelector(".viz-rank-val")||{}).textContent||"";
+    var rb=item.querySelector(".viz-rank-bar");
+    pct=rb&&rb.style.width?parseFloat(rb.style.width):0;
+    color=rb&&rb.style.background||color;
+   }else{
+    label=(item.querySelector(".viz-bar-lab")||{}).textContent||"";
+    value=(item.querySelector(".viz-bar-val")||{}).textContent||"";
+    var bf=item.querySelector(".viz-bar-fill");
+    var bh=bf&&bf.style.height?parseFloat(bf.style.height):0;
+    pct=Math.max(0,Math.min(100,bh/220*100));
+    color=bf&&bf.style.background||color;
+   }
+   var tl=document.createElementNS("http://www.w3.org/2000/svg","text");
+   tl.setAttribute("x","16");tl.setAttribute("y",String(y));tl.setAttribute("font-size","12");tl.setAttribute("font-family","sans-serif");
+   tl.setAttribute("fill","#0f172a");tl.textContent=label.trim().slice(0,42);s.appendChild(tl);
+   var track=document.createElementNS("http://www.w3.org/2000/svg","rect");
+   track.setAttribute("x","250");track.setAttribute("y",String(y-12));track.setAttribute("width","520");track.setAttribute("height","12");track.setAttribute("fill","#e2e8f0");s.appendChild(track);
+   var fill=document.createElementNS("http://www.w3.org/2000/svg","rect");
+   fill.setAttribute("x","250");fill.setAttribute("y",String(y-12));fill.setAttribute("width",String(520*pct/100));fill.setAttribute("height","12");fill.setAttribute("fill",color);s.appendChild(fill);
+   var tv=document.createElementNS("http://www.w3.org/2000/svg","text");
+   tv.setAttribute("x","920");tv.setAttribute("y",String(y));tv.setAttribute("text-anchor","end");tv.setAttribute("font-size","12");tv.setAttribute("font-family","sans-serif");tv.setAttribute("fill","#0f172a");tv.textContent=value;s.appendChild(tv);
    y+=rowH;
   });
-  c.toBlob(function(blob){
-   if(!blob)return;
-   var url=URL.createObjectURL(blob);
-   var a=document.createElement("a");a.href=url;a.download="ranking.png";a.click();
-   setTimeout(function(){URL.revokeObjectURL(url)},2000);
-  });
+  downloadSvg(s,chartType==="bar"?"barres.svg":"ranking.svg");
  }
 
  function drawRankHtml(rows,title,palette,mode){
