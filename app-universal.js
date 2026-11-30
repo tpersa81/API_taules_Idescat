@@ -6462,14 +6462,22 @@ async function renderVizPanel(){
  }
  function paletteHex(name){
   var target=paletteBase(name),out=[];
-  // Cinc tonalitats de la mateixa paleta, des de blanc fins al color definit.
-  var white=hexToRgb("#FFFFFF"),t=hexToRgb(target);
+  // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
+  // fins al color definit. Així el mínim del mapa sempre té color.
+  var light={
+   blues:"#B8D3E8",
+   oranges:"#F3CDBB",
+   greens:"#B7E3C8",
+   reds:"#F0B7B7",
+   purples:"#E8C4E4"
+  }[name]||"#B8D3E8";
+  var a=hexToRgb(light),t=hexToRgb(target);
   for(var i=0;i<5;i++){
    var f=i/4;
    out.push(rgbHex(
-    white.r+(t.r-white.r)*f,
-    white.g+(t.g-white.g)*f,
-    white.b+(t.b-white.b)*f
+    a.r+(t.r-a.r)*f,
+    a.g+(t.g-a.g)*f,
+    a.b+(t.b-a.b)*f
    ));
   }
   return out;
