@@ -6061,7 +6061,7 @@ function vizFiltersComplete(filters,metricDims){
  return metricDims.every(function(d){return filters[d.id]!=null&&String(filters[d.id])!==""});
 }
 
-function vizMetricTitle(metricDims,numFilters,denFilters){
+function vizMetricTitle(metricDims,numFilters,denFilters,unit){
  function part(filters){
   return metricDims.map(function(d){
    return vizCatLabel(d,filters[d.id]);
@@ -6069,7 +6069,8 @@ function vizMetricTitle(metricDims,numFilters,denFilters){
  }
  var num=part(numFilters);
  if(!denFilters)return num;
- return num+" / "+part(denFilters)+" (%)";
+ var suffix=unit==="percent"?" (%)":(unit==="permil"?" (‰)":"");
+ return num+" / "+part(denFilters)+suffix;
 }
 
 function vizDetectPercent(ds,det,fixedDims){
@@ -6210,7 +6211,7 @@ function vizBuildComarcaShare(ds,opts){
  if(!mapData.length&&!rankData.length)return {error:"No s'han pogut calcular valors territorials amb la mètrica i el període seleccionats."};
 
  var metricTitle=metricDims.length
-  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null)
+  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null,unit)
   :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
  var supportsMap=geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at";
  return {
@@ -6991,7 +6992,7 @@ function drawLineHtml(builtObj,palette){
   state.viz._lastPeriodLabel=built.periodLabel;
   state.viz._lastUnitLabel=built.unitLabel||"";
   if(status){
-   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+built.n+" unitats · "+(built.unitLabel||"")+
+   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+(built.unitLabel||"")+
     (built.skipped?" · "+built.skipped+" sense dades":"")+
     (ctrl.type==="cmap"?" · mapa "+(vizResolveMapBy(vizPeriodYear(built.periodLabel,built.periodCode),built.geoLevel)||built.geoLevel):"");
   }
