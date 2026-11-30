@@ -2567,22 +2567,32 @@ var VISUAL_MAP_FILES={
 function vizLoadScript(src){
  return new Promise(function(resolve,reject){
   var existing=document.querySelector('script[data-viz-src="'+src+'"],script[src="'+src+'"]');
+  function available(){
+   var s=String(src||"");
+   if(/d3\\.v3\\.js/i.test(s))return typeof window.d3==="object";
+   if(/visual\\.js$/i.test(s))return typeof window.visual==="function"||!!window.VisualJS;
+   if(/visual\\.setup\\.js$/i.test(s))return !!(window.VisualJS&&VisualJS.setup);
+   if(/visual\\.maps\\.js$/i.test(s))return !!(window.VisualJS&&VisualJS.map);
+   return false;
+  }
   if(existing){
-   if(existing.getAttribute("data-loaded")==="1")return resolve();
-   existing.addEventListener("load",function(){resolve()});
-   existing.addEventListener("error",function(){reject(new Error("No s'ha pogut carregar "+src))});
+   if(existing.getAttribute("data-loaded")==="1"||available()||existing.readyState==="complete"){
+    existing.setAttribute("data-loaded","1");return resolve();
+   }
+   var done=false;
+   var onload=function(){if(done)return;done=true;existing.setAttribute("data-loaded","1");resolve()};
+   var onerror=function(){if(done)return;done=true;reject(new Error("No s'ha pogut carregar "+src))};
+   existing.addEventListener("load",onload,{once:true});
+   existing.addEventListener("error",onerror,{once:true});
+   setTimeout(function(){if(!done&&available()){done=true;existing.setAttribute("data-loaded","1");resolve()}},0);
    return;
   }
-  var el=document.createElement("script");
-  el.src=src;
-  el.async=false;
-  el.setAttribute("data-viz-src",src);
+  var el=document.createElement("script");el.src=src;el.async=false;el.setAttribute("data-viz-src",src);
   el.onload=function(){el.setAttribute("data-loaded","1");resolve()};
   el.onerror=function(){reject(new Error("No s'ha pogut carregar "+src))};
   document.head.appendChild(el);
  });
 }
-
 function vizLoadScriptFallback(path){
  // path relatiu tipus maps/cat2025com.js o lib/d3.v3.js
  return vizLoadScript(VISUAL_CDN+path).catch(function(){
@@ -2949,11 +2959,11 @@ async function renderVizPanel(){
    }
    typeOpts+='<option value="rank"'+(type==="rank"?' selected':'')+'>Ranking</option>';
    typeOpts+='<option value="bar"'+(type==="bar"?' selected':'')+'>Barres</option>';
-   if((built.periods||[]).length>1){
+   if((built.periods||[]).length>1 && (built.mapData||[]).length<=10){
     typeOpts+='<option value="line"'+(type==="line"?' selected':'')+'>Línies (evolució)</option>';
    }
    if(type==="cmap"&&typeOpts.indexOf('value="cmap"')<0)type="rank";
-   if(type==="line"&&(built.mapData||[]).length>10)type="rank";
+   if(type==="line"&&((built.mapData||[]).length>10 || (built.periods||[]).length<=1))type="rank";
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
