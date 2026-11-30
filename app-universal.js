@@ -6673,7 +6673,7 @@ async function renderVizPanel(){
      '</span></label>'+
    (type==="cmap"?'<label>Escala del mapa<select id="vizMapScale">' +
      '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
-     '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Per intervals</option>' +
+     '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Quantils</option>' +
    '</select></label>' +
    (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
    '<button type="button" id="vizExport" class="secondary">Desa imatge</button>';
@@ -7203,7 +7203,7 @@ function drawLineHtml(builtObj,palette){
   }
   var mapScaleEl=$("vizMapScale");
   if(mapScaleEl)mapScaleEl.onchange=function(){
-   // El control d'Intervals només existeix en mode «Per intervals».
+   // El control d'Intervals només existeix en mode «Quantils».
    // Cal reconstruir el panell perquè aparegui/desaparegui.
    state.viz.mapScale=mapScaleEl.value==="intervals"?"intervals":"continuous";
    var iv=$("vizIntervals");
