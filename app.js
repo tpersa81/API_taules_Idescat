@@ -2726,7 +2726,7 @@ function vizLoadOneMap(key){
 function ensureVisualLib(preferredBy){
  preferredBy=preferredBy||"com2025";
  if(typeof window.visual==="function"&&vizMapReady(preferredBy))return Promise.resolve();
- if(typeof window.visual==="function"&&vizResolveMapBy(2026))return Promise.resolve();
+ if(typeof window.visual==="function"&&vizResolveMapBy(2026,/^at/.test(preferredBy)?"at":(preferredBy==="mun"?"mun":(preferredBy==="prov"?"prov":"com"))))return Promise.resolve();
  if(visualLibPromise)return visualLibPromise;
 
  visualLibPromise=Promise.resolve()
@@ -3566,6 +3566,8 @@ function drawLineHtml(builtObj,palette){
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
   var preferredMap=built.geoLevel==="at"?vizMapByForYearAt(yPref):vizMapByForYear(yPref);
   await ensureVisualLib(preferredMap);
+  var resolvedMap=vizResolveMapBy(yPref,built.geoLevel);
+  if(!resolvedMap)throw new Error("Mapa no disponible per a "+(built.geoLevel||"com")+" ("+(yPref!=null?yPref:"any desconegut")+").");
  }catch(e){
   if(status)status.textContent="No s'ha pogut carregar Visual (Idescat): "+(e&&e.message?e.message:e);
   return;
