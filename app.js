@@ -3003,7 +3003,7 @@ async function renderVizPanel(){
      '<option value="percent"'+(unit==="percent"?" selected":"")+ '>Tant per cent (%)</option>'+
      '<option value="permil"'+(unit==="permil"?" selected":"")+ '>Tant per mil (‰)</option>'+
    '</select></label>':'')+
-   '<label>Paleta'+
+   (type!=="line"?'<label>Paleta'+
      '<select id="vizPalette" aria-label="Paleta" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">'+
        '<option value="blues"'+(pal==="blues"?' selected':'')+'>Blaus</option>'+
        '<option value="greens"'+(pal==="greens"?' selected':'')+'>Verds</option>'+
@@ -3012,13 +3012,13 @@ async function renderVizPanel(){
        '<option value="reds"'+(pal==="reds"?' selected':'')+'>Vermells</option>'+
      '</select>'+
      '<span class="viz-palette-picker" style="position:relative;display:inline-block">'+
-       '<button type="button" class="viz-palette-current" aria-label="Selecciona la paleta" title="'+esc(({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pal]||"Blaus")+'" style="display:block;width:170px;height:30px;padding:2px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer">'+
+       '<button type="button" class="viz-palette-current" aria-label="Selecciona la paleta" title="'+esc(({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pal]||"Blaus")+'" style="display:block;width:9rem;height:38px;box-sizing:border-box;padding:2px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;cursor:pointer">'+
          '<span class="viz-palette-current-grad" style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(pal,5).join(",")+')"></span>'+
        '</button>'+
-       '<span class="viz-palette-menu" style="display:none;position:absolute;z-index:20;top:calc(100% + 3px);left:0;width:170px;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.15)">'+
+       '<span class="viz-palette-menu" style="display:none;position:absolute;z-index:20;top:calc(100% + 3px);left:0;width:9rem;padding:4px;background:#fff;border:1px solid #cbd5e1;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.15)">'+
          ["blues","greens","oranges","purples","reds"].map(function(k){return '<button type="button" data-palette="'+k+'" title="'+({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[k]+'" style="display:block;width:100%;height:28px;margin:2px 0;padding:2px;border:0;border-radius:3px;background:#fff;cursor:pointer"><span style="display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(to right,'+paletteDiscrete(k,5).join(",")+')"></span></button>';}).join("")+
        '</span>'+
-     '</span></label>'+
+     '</span></label>':"")+
    (type==="cmap"?'<label>Escala del mapa<select id="vizMapScale">' +
      '<option value="continuous"'+(mapScale==="continuous"?" selected":"")+ '>Degradat continu</option>' +
      '<option value="intervals"'+(mapScale==="intervals"?" selected":"")+ '>Quantils</option>' +
