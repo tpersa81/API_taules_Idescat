@@ -6745,7 +6745,7 @@ async function renderVizPanel(){
    var ow=vb&&vb.width?vb.width:(clone.clientWidth||900);
    var oh=vb&&vb.height?vb.height:(clone.clientHeight||420);
    var rawTitleLines=[tableTitle,metricTitle,periodTitle].filter(function(x){return String(x||"").trim()});
-   var titleLines=[],titleMaxWidth=650,titleCanvas=null,titleCtx=null;
+   var titleLines=[],titleMaxWidth=Math.max(100,ow*0.95-24),titleCanvas=null,titleCtx=null;
    try{titleCanvas=document.createElement("canvas");titleCtx=titleCanvas.getContext("2d");}catch(e){}
    rawTitleLines.forEach(function(line,li){
     var s=String(line),parts=[],font=li===0?"600 13px Arial":"400 11px Arial";
@@ -6802,7 +6802,7 @@ var sourceText="Font: Idescat.";
     var valsExport=md.map(function(d){return Number(d.val)}).filter(Number.isFinite);
     if(valsExport.length){
      var legendG=document.createElementNS("http://www.w3.org/2000/svg","g");
-     var legendY=oh+titleH-8;
+     var legendY=oh+titleH+28;
      var cols=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.color)?grouped.grouped.color:paletteDiscrete((state.viz&&state.viz.palette)||"blues",5);
      var labs=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.label)?grouped.grouped.label:null;
      if(false){
@@ -6823,13 +6823,13 @@ var sourceText="Font: Idescat.";
       var gr=document.createElementNS("http://www.w3.org/2000/svg","rect");
       gr.setAttribute("x","12");gr.setAttribute("y",String(legendY-13));gr.setAttribute("width","360");gr.setAttribute("height","14");gr.setAttribute("fill","url(#"+gradId+")");gr.setAttribute("stroke","#ccc");legendG.appendChild(gr);
       var minE=Math.min.apply(null,valsExport),maxE=Math.max.apply(null,valsExport),decE=built.unitFactor===1?2:1;
-      addText(legendG,377,legendY,String(minE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155");
-      addText(legendG,377,legendY+18,String(maxE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155");
+      addText(legendG,12,legendY+17,String(minE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155");
+      addText(legendG,372,legendY+17,String(maxE.toLocaleString("ca-ES",{maximumFractionDigits:decE})+(built.unitSymbol||"")),10,400,"#334155").setAttribute("text-anchor","end");
      }
      clone.appendChild(legendG);
      addText(clone,12,oh+titleH+35,sourceText,10,400,"#475569");
-     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH+55));
-     clone.setAttribute("height",String(oh+titleH+42));
+     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH+72));
+     clone.setAttribute("height",String(oh+titleH+72));
     }
     downloadSvg(clone,filename);
    }else{
@@ -6867,7 +6867,7 @@ var sourceText="Font: Idescat.";
   addText(svg,16,22,tableTitle,14,600,"#0f172a");
   addText(svg,16,42,metricTitle,12,400,"#334155");
   addText(svg,16,60,periodTitle,12,400,"#64748b");
-  var sourceText="Font: "+(state.provider==="idescat"?"Idescat":exportSourceLabel())+". "+String(state.selected&&state.selected.stat?((state.stats||[]).find(function(s){return String(s.id||s.code)===String(state.selected.stat)})||{}).label||tableTitle:tableTitle);
+  var sourceText="Font: Idescat.";
 
   var unitSymbol=(built&&built.unitSymbol)||"";
   var maxVal=1;
