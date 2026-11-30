@@ -6102,7 +6102,6 @@ function vizBuildComarcaShare(ds,opts){
  opts=opts||{};
  var det=vizDetectDims(ds);
  if(!det.geoDim)return {error:"No s'ha detectat una dimensió territorial (municipi/comarca/àmbit/província) a la taula."};
- var geoLevel=det.geoLevel||vizGeoLevel(det.geoDim)||"com";
  var metricDims=vizMetricDims(det);
  var fixedDims=vizFixedDims(det);
  if(!metricDims.length&&!fixedDims.length)return {error:"No s'han trobat dimensions de mètrica a la taula."};
@@ -6182,13 +6181,13 @@ function vizBuildComarcaShare(ds,opts){
    var pc=String(temporalCategoryCode(r[det.timeDim.id])||"");
    if(pc!==periodCode)return;
   }
-  var g=r[det.geoDim.id]||{};
-  var gCode=String(g.code!=null?g.code:"");
-  var gLab=String(g.label!=null?g.label:gCode);
-  var isCat=/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT";
-  var isNoRes=/no resident/i.test(gLab)||String(gCode)==="99";
+  var g=hasGeo?(r[det.geoDim.id]||{}):null;
+  var gCode=hasGeo?String(g.code!=null?g.code:""):"CAT";
+  var gLab=hasGeo?String(g.label!=null?g.label:gCode):"Catalunya";
+  var isCat=!hasGeo||/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT";
+  var isNoRes=hasGeo&&(/no resident/i.test(gLab)||String(gCode)==="99");
   if(isNoRes)return;
-  var cid=isCat?"TOTAL":vizGeoId(geoLevel,gCode,gLab);
+  var cid=hasGeo?(isCat?"TOTAL":vizGeoId(geoLevel,gCode,gLab)):"TOTAL";
   if(!cid)return;
   var val=r.value;
   if(val==null||val==="")return;
@@ -7382,6 +7381,7 @@ function drawLineHtml(builtObj,palette){
  }
 
  try{
+  if(!(type==="cmap"&&built.supportsMap)){bindControls();redraw();return;}
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
   await ensureVisualLib(vizMapByForYear(yPref));
  }catch(e){
