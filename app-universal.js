@@ -7014,6 +7014,11 @@ function drawLineHtml(builtObj,palette){
   if(!mapBy){if(status)status.textContent="Error: mapa no disponible ("+(built.geoLevel||"com")+", any "+(year!=null?year:"?")+").";return}
   try{
    var mapFile=VISUAL_MAP_FILES[mapBy]||VISUAL_MAP_FILES.com;
+   // Evita que Visual 1.4 falli si el setup carregat no inclou canvas.range.
+   if(window.VisualJS&&VisualJS.setup){
+    VisualJS.setup.canvas=VisualJS.setup.canvas||{};
+    VisualJS.setup.canvas.range=VisualJS.setup.canvas.range||{cmap:0.05,rank:1.02,pyram:1.02};
+   }
    if(VisualJS.setup&&VisualJS.setup.map){
     if(!VisualJS.setup.map[mapBy])VisualJS.setup.map[mapBy]={js:VISUAL_CDN+mapFile};
     VisualJS.setup.map[mapBy].js=VISUAL_CDN+mapFile;
