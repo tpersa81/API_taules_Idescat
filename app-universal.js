@@ -7212,10 +7212,10 @@ function drawLineHtml(builtObj,palette){
     title.style.cssText="font-weight:600;margin-bottom:5px;";
     box.appendChild(title);
     var grad=document.createElement("div");
-    grad.style.cssText="height:14px;width:min(520px,70vw);border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5).join(",")+");";
+    grad.style.cssText="height:14px;width:250px;box-sizing:border-box;border:1px solid #ccc;background:linear-gradient(to right,"+paletteDiscrete(ctrl.palette,5).join(",")+");";
     box.appendChild(grad);
     var labels=document.createElement("div");
-    labels.style.cssText="display:flex;justify-content:space-between;width:min(520px,70vw);";
+    labels.style.cssText="display:flex;justify-content:space-between;width:250px;box-sizing:border-box;";
     var a=document.createElement("span"),b=document.createElement("span");
     a.textContent=Number(min).toLocaleString("ca-ES",{maximumFractionDigits:built.unitFactor===1?2:1})+(built.unitSymbol||"");
     b.textContent=Number(max).toLocaleString("ca-ES",{maximumFractionDigits:built.unitFactor===1?2:1})+(built.unitSymbol||"");
