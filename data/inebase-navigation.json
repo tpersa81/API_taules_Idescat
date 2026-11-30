@@ -207,7 +207,7 @@
     "name": "Nomenclátor: Población por unidad poblacional",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177010&menu=resultados&idp=1254735572981",
     "group": "Demografía y población",
-    "topic": "01/01/2024 y 01/01/2025"
+    "topic": "01/01/2024, 01/01/2025 y 01/01/2026"
   },
   {
     "name": "Apellidos y nombres más frecuentes",
@@ -267,43 +267,43 @@
     "name": "MNP: Estadística de Matrimonios",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176999&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "MNP: Estadística de Nacimientos",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177007&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "MNP: Estadística de Defunciones",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177008&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "Estadística de adquisiciones de nacionalidad española de residentes",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177001&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "Indicadores demográficos básicos",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177003&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "Tablas de mortalidad",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177004&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "Estimación del número de defunciones semanales",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177074&menu=ultiDatos&idp=1254735573002",
     "group": "Demografía y población",
-    "topic": "Fenómenos demográficos"
+    "topic": "2025"
   },
   {
     "name": "Encuesta de fecundidad",
@@ -417,19 +417,19 @@
     "name": "Encuesta coyuntural sobre stocks y existencias",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176995&menu=ultiDatos&idp=1254735576550",
     "group": "Economía",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Indicadores de confianza empresarial",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736163552&menu=ultiDatos&idp=1254735576550",
     "group": "Economía",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Explotación estadística del directorio central de empresas. DIRCE",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736160707&menu=ultiDatos&idp=1254735576550",
     "group": "Economía",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Demografía armonizada de empresas",
@@ -543,7 +543,7 @@
     "name": "Índices de cifras de negocios en la industria",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736148782&menu=ultiDatos&idp=1254735576715",
     "group": "Industria, energía y construcción",
-    "topic": "Septiembre 2026"
+    "topic": "Octubre 2026"
   },
   {
     "name": "Índices de precios de exportación e importación de productos industriales",
@@ -555,19 +555,19 @@
     "name": "Encuesta industrial de productos",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736149053&menu=ultiDatos&idp=1254735576715",
     "group": "Industria, energía y construcción",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de consumos energéticos",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736146240&menu=ultiDatos&idp=1254735576715",
     "group": "Industria, energía y construcción",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Índices de entradas de pedidos en la industria",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736148149&menu=ultiDatos&idp=1254735576715",
     "group": "Industria, energía y construcción",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Índice de Producción de la Construcción",
@@ -693,79 +693,79 @@
     "name": "Índice de producción del sector servicios",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177099&menu=ultiDatos&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Índices de precios del sector servicios",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176864&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Comercio Internacional de Servicios por Modos de Suministro (MoS)",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177111&menu=ultiDatos&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Comercio Internacional de Servicios por Características de las Empresas (STEC)",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736177112&menu=ultiDatos&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Estadística de productos en el sector servicios",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176898&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de comercio internacional de servicios",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736174702&menu=ultiDatos&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Estadísticas de filiales de empresas extranjeras en el sector servicios",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176899&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de servicios audiovisuales",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176974&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de servicios personales",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176976&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de servicios técnicos",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176975&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de servicios postales y de telecomunicaciones",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176973&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de servicios industriales de limpieza",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176978&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Encuesta de servicios informáticos",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176977&menu=resultados&idp=1254735576778",
     "group": "Servicios",
-    "topic": "Agosto 2026"
+    "topic": "Septiembre 2026"
   },
   {
     "name": "Índices de comercio al por menor",
@@ -777,7 +777,7 @@
     "name": "Estadística de productos en el sector comercio",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176903&menu=resultados&idp=1254735576799",
     "group": "Servicios",
-    "topic": "Septiembre 2026"
+    "topic": "Octubre 2026"
   },
   {
     "name": "Encuesta de comercio al por menor",
@@ -909,7 +909,7 @@
     "name": "Índice de precios de consumo armonizado (IPCA)",
     "href": "https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736176803&menu=ultiDatos&idp=1254735976607",
     "group": "Nivel y condiciones de vida (IPC)",
-    "topic": "Octubre 2026"
+    "topic": "Avance. Noviembre 2026"
   },
   {
     "name": "Índice de garantía de competitividad",
