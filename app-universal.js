@@ -7176,7 +7176,7 @@ function drawLineHtml(builtObj,palette){
    root.innerHTML="";
    var box=document.createElement("div");
    box.className="viz-cmap-legend";
-   box.style.cssText="margin:18px 12px 12px;font:12px Arial,sans-serif;color:#334155;";
+   box.style.cssText="position:absolute;left:320px;top:600px;width:250px;font:12px Arial,sans-serif;color:#334155;";
    if(false){
     var title=document.createElement("div");
     title.textContent="Intervals";
