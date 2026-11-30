@@ -6061,7 +6061,7 @@ function vizFiltersComplete(filters,metricDims){
  return metricDims.every(function(d){return filters[d.id]!=null&&String(filters[d.id])!==""});
 }
 
-function vizMetricTitle(metricDims,numFilters,denFilters){
+function vizMetricTitle(metricDims,numFilters,denFilters,unit){
  function part(filters){
   return metricDims.map(function(d){
    return vizCatLabel(d,filters[d.id]);
@@ -6069,7 +6069,8 @@ function vizMetricTitle(metricDims,numFilters,denFilters){
  }
  var num=part(numFilters);
  if(!denFilters)return num;
- return num+" / "+part(denFilters)+" (%)";
+ var suffix=unit==="percent"?" (%)":(unit==="permil"?" (‰":"");
+ return num+" / "+part(denFilters)+suffix;
 }
 
 function vizDetectPercent(ds,det,fixedDims){
@@ -6210,7 +6211,7 @@ function vizBuildComarcaShare(ds,opts){
  if(!mapData.length&&!rankData.length)return {error:"No s'han pogut calcular valors territorials amb la mètrica i el període seleccionats."};
 
  var metricTitle=metricDims.length
-  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null)
+  ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null,unit)
   :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
  var supportsMap=geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at";
  return {
@@ -6383,21 +6384,24 @@ function ensureVisualLib(preferredBy){
    return vizLoadScriptFallback("maps/visual.maps.js");
   })
   .then(function(){
-   // Carrega el mapa preferit primer i després la resta (best-effort)
-   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
-   var uniq=[],seen={};
-   keys.forEach(function(k){if(!seen[k]&&VISUAL_MAP_FILES[k]){seen[k]=true;uniq.push(k)}});
+   // Carrega només el mapa necessari i, si cal, els seus substituts.
+   // Evitem carregar tots els mapes: alguns fitxers antics poden trigar o no respondre.
+   var keys;
+   if(/^at/.test(preferredBy)) keys=[preferredBy,"at2025","at2023","at"];
+   else if(preferredBy==="mun") keys=["mun"];
+   else if(preferredBy==="prov") keys=["prov"];
+   else keys=[preferredBy,"com2025","com2023","com2015","com"];
    var loaded=[];
-   var chain=Promise.resolve();
-   uniq.forEach(function(k){
-    chain=chain.then(function(){
-     return vizLoadOneMap(k).then(function(){loaded.push(k)}).catch(function(err){
-      console.warn(err);
-      return null;
-     });
+   function tryMap(i){
+    if(i>=keys.length)return Promise.resolve(loaded);
+    var k=keys[i];
+    if(vizMapReady(k))return Promise.resolve(loaded);
+    return vizLoadOneMap(k).then(function(){loaded.push(k);return loaded}).catch(function(err){
+     console.warn(err);
+     return tryMap(i+1);
     });
-   });
-   return chain.then(function(){return loaded});
+   }
+   return tryMap(0);
   })
   .then(function(loaded){
    if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function"){
@@ -6991,7 +6995,7 @@ function drawLineHtml(builtObj,palette){
   state.viz._lastPeriodLabel=built.periodLabel;
   state.viz._lastUnitLabel=built.unitLabel||"";
   if(status){
-   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+built.n+" unitats · "+(built.unitLabel||"")+
+   status.textContent=built.metricTitle+" · "+built.periodLabel+" · "+(built.unitLabel||"")+
     (built.skipped?" · "+built.skipped+" sense dades":"")+
     (ctrl.type==="cmap"?" · mapa "+(vizResolveMapBy(vizPeriodYear(built.periodLabel,built.periodCode),built.geoLevel)||built.geoLevel):"");
   }
