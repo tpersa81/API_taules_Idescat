@@ -6101,7 +6101,8 @@ function vizDetectPercent(ds,det,fixedDims){
 function vizBuildComarcaShare(ds,opts){
  opts=opts||{};
  var det=vizDetectDims(ds);
- if(!det.geoDim)return {error:"No s'ha detectat una dimensió territorial (municipi/comarca/àmbit/província) a la taula."};
+ var hasGeo=!!det.geoDim;
+ var geoLevel=hasGeo?(det.geoLevel||vizGeoLevel(det.geoDim)||"com"):"";
  var metricDims=vizMetricDims(det);
  var fixedDims=vizFixedDims(det);
  if(!metricDims.length&&!fixedDims.length)return {error:"No s'han trobat dimensions de mètrica a la taula."};
