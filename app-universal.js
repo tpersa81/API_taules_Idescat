@@ -6469,9 +6469,12 @@ async function renderVizPanel(){
    reds:["#fff5f0","#fcbba1","#fb6a4a","#cb181d","#67000d"]
   };
   var arr=bases[name]||bases.blues;
-  var x=Math.max(0,Math.min(1,t));
-  var i=Math.min(arr.length-1,Math.floor(x*(arr.length-1)));
-  return arr[i];
+  var x=Math.max(0,Math.min(1,Number(t)||0));
+  var p=x*(arr.length-1);
+  var i=Math.min(arr.length-2,Math.floor(p));
+  var f=p-i;
+  var a=hexToRgb(arr[i]),b=hexToRgb(arr[i+1]);
+  return rgbHex(a.r+(b.r-a.r)*f,a.g+(b.g-a.g)*f,b.b+(b.b-a.b)*f);
  }
  /** Color de referència Catalunya: sempre contrast fort amb la paleta. */
  function paletteHex(name){
