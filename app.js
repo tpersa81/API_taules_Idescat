@@ -2144,31 +2144,25 @@ async function runQuery() {
 
 
 function setResultTab(which){
-  const dataB = $('tabData');
-  const pivotB = $('tabPivot');
-  const vizB = $('tabViz');
-  const res = $('results');
-  const piv = $('pivotBuilder');
-  const viz = $('vizPanel');
-
-  if (dataB) dataB.classList.toggle('active', which === 'data');
-  if (pivotB) pivotB.classList.toggle('active', which === 'pivot');
-  if (vizB) vizB.classList.toggle('active', which === 'viz');
-
-  if (res) res.hidden = which !== 'data';
-  if (piv) piv.hidden = which !== 'pivot';
-  if (viz) viz.hidden = which !== 'viz';
-
-  if (which === 'pivot') renderPivotBuilder();
-  if (which === 'viz') renderVizPanel();
+ var dataB=$("tabData"),pivotB=$("tabPivot"),vizB=$("tabViz");
+ var res=$("results"),piv=$("pivotBuilder"),viz=$("vizPanel");
+ if(dataB)dataB.classList.toggle("active",which==="data");
+ if(pivotB)pivotB.classList.toggle("active",which==="pivot");
+ if(vizB)vizB.classList.toggle("active",which==="viz");
+ if(res)res.hidden=which!=="data";
+ if(piv)piv.hidden=which!=="pivot";
+ if(viz)viz.hidden=which!=="viz";
+ if(which==="pivot")renderPivotBuilder();
+ if(which==="viz")renderVizPanel();
 }
 
 function vizTableTitle(){
-  const ds = state.lastData || state.metadata;
-  if (ds && ds.label) return String(ds.label);
-  if (state.selected && state.selected.table) return String(state.selected.table);
-  return 'Consulta';
+ var ds=state.lastData||state.metadata;
+ if(ds&&ds.label)return String(ds.label);
+ if(state.selected&&state.selected.table)return String(state.selected.table);
+ return "Consulta";
 }
+
 function vizNorm(s){
  return String(s==null?"":s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 }
@@ -2183,7 +2177,7 @@ function vizDetectDims(ds){
  // dims() usa "categories"; resultRows() usa "cats" → unifiquem
  var dd=dims(ds).map(function(d){return Object.assign({},d,{categories:vizCats(d)})});
  var z=resultRows(ds),rows=z.rows||[];
- var timeDim=dd.find(function(d){return isTemporalDimension(d)})||null;
+ var timeDim=dd.find(function(d){return temporal(d)})||null;
  var sexDim=dd.find(function(d){
   var id=vizNorm(d.id),lab=vizNorm(d.label);
   if(/^(sexe|sex|sexo)$/.test(id)||/(^|\b)(sexe|sex|sexo)(\b|$)/.test(lab))return true;
@@ -2555,35 +2549,6 @@ function vizBuildComarcaShare(ds,opts){
  };
 }
 
-/** Dependències de gràfics no-mapa (rank, barres, línies…): jQuery + Flot. */
-function ensureVisualChartDeps(){
- function patchSetup(){
-  try{
-   if(VisualJS.setup&&VisualJS.setup.lib&&VisualJS.setup.lib.jquery){
-    var B=VISUAL_CDN;
-    VisualJS.setup.lib.jquery.js=B+"lib/jquery.1.8.3.js";
-    VisualJS.setup.lib.jquery.exists=function(){return typeof jQuery==="function"};
-    if(VisualJS.setup.lib.jquery.flot){
-     VisualJS.setup.lib.jquery.flot.js=B+"lib/jquery.flot.js";
-     VisualJS.setup.lib.jquery.flot.exists=function(){return typeof jQuery==="function"&&typeof jQuery.plot==="function"};
-    }
-   }
-  }catch(e){}
- }
- if(window.jQuery&&typeof jQuery.plot==="function"){
-  patchSetup();
-  return Promise.resolve();
- }
- return vizLoadScriptFallback("lib/jquery.1.8.3.js")
-  .then(function(){return vizLoadScriptFallback("lib/jquery.flot.js")})
-  .then(function(){
-   patchSetup();
-   if(!(window.jQuery&&typeof jQuery.plot==="function")){
-    throw new Error("jQuery.plot no disponible després de carregar Flot");
-   }
-  });
-}
-
 var VISUAL_CDN="https://cdn.jsdelivr.net/gh/idescat/visual@master/";
 var VISUAL_CDN_FALLBACK="https://raw.githubusercontent.com/idescat/visual/master/";
 var visualLibPromise=null;
@@ -2602,31 +2567,19 @@ var VISUAL_MAP_FILES={
 function vizLoadScript(src){
  return new Promise(function(resolve,reject){
   var existing=document.querySelector('script[data-viz-src="'+src+'"],script[src="'+src+'"]');
-  var done=false,timer=null;
-  function ok(){
-   if(done)return; done=true;
-   if(timer)clearTimeout(timer);
-   resolve();
-  }
-  function fail(err){
-   if(done)return; done=true;
-   if(timer)clearTimeout(timer);
-   reject(err);
-  }
   if(existing){
-   if(existing.getAttribute("data-loaded")==="1")return ok();
-   existing.addEventListener("load",ok,{once:true});
-   existing.addEventListener("error",function(){fail(new Error("No s'ha pogut carregar "+src))},{once:true});
-  }else{
-   var el=document.createElement("script");
-   el.src=src;
-   el.async=false;
-   el.setAttribute("data-viz-src",src);
-   el.onload=function(){el.setAttribute("data-loaded","1");ok()};
-   el.onerror=function(){fail(new Error("No s'ha pogut carregar "+src))};
-   document.head.appendChild(el);
+   if(existing.getAttribute("data-loaded")==="1")return resolve();
+   existing.addEventListener("load",function(){resolve()});
+   existing.addEventListener("error",function(){reject(new Error("No s'ha pogut carregar "+src))});
+   return;
   }
-  timer=setTimeout(function(){fail(new Error("Temps excedit carregant "+src))},10000);
+  var el=document.createElement("script");
+  el.src=src;
+  el.async=false;
+  el.setAttribute("data-viz-src",src);
+  el.onload=function(){el.setAttribute("data-loaded","1");resolve()};
+  el.onerror=function(){reject(new Error("No s'ha pogut carregar "+src))};
+  document.head.appendChild(el);
  });
 }
 
@@ -2659,16 +2612,9 @@ function vizMapByForYear(year){
  return "com";
 }
 
-function vizGetVisualJS(){
- try{
-  if(typeof VisualJS!=="undefined"&&VisualJS)return VisualJS;
- }catch(e){}
- return window.VisualJS||null;
-}
 function vizMapReady(by){
  try{
-  var V=vizGetVisualJS();
-  var m=V&&V.map&&V.map[by];
+  var m=window.VisualJS&&VisualJS.map&&VisualJS.map[by];
   return !!(m&&m.area&&m.features&&m.features.length);
  }catch(e){return false}
 }
@@ -2700,21 +2646,16 @@ function vizResolveMapBy(year,geoLevel){
 }
 
 function vizEnsureMapNamespace(){
- var V=vizGetVisualJS();
- if(!V){
-  V={version:"1.4",show:true,old:false,fixed:null,width:500,bwidth:500,height:500,normal:500,scripts:[],map:{},container:{},pub:{},func:{}};
-  window.VisualJS=V;
- }
- if(!V.map)V.map={};
+ window.VisualJS=window.VisualJS||{};
+ if(!VisualJS.map)VisualJS.map={};
 }
 
 function vizAliasAmbitMaps(){
  try{
-  var V=vizGetVisualJS();
-  if(V&&V.map){
+  if(window.VisualJS&&VisualJS.map){
    // cat2023at.js registra at23; la clau Visual/documentació és at2023
-   if(V.map.at23&&!V.map.at2023)V.map.at2023=V.map.at23;
-   if(V.map.at2023&&!V.map.at23)V.map.at23=V.map.at2023;
+   if(VisualJS.map.at23&&!VisualJS.map.at2023)VisualJS.map.at2023=VisualJS.map.at23;
+   if(VisualJS.map.at2023&&!VisualJS.map.at23)VisualJS.map.at23=VisualJS.map.at2023;
   }
  }catch(e){}
 }
@@ -2725,9 +2666,8 @@ function vizLoadOneMap(key){
  vizEnsureMapNamespace();
  return vizLoadScriptFallback(rel).then(function(){
   vizAliasAmbitMaps();
-  var V=vizGetVisualJS();
-  if(!vizMapReady(key)&&key==="at2023"&&V&&V.map&&V.map.at23){
-   V.map.at2023=V.map.at23;
+  if(!vizMapReady(key)&&key==="at2023"&&VisualJS.map&&VisualJS.map.at23){
+   VisualJS.map.at2023=VisualJS.map.at23;
   }
   if(!vizMapReady(key)){
    throw new Error("Script "+rel+" carregat però VisualJS.map."+key+" no és vàlid");
@@ -2739,6 +2679,7 @@ function vizLoadOneMap(key){
 function ensureVisualLib(preferredBy){
  preferredBy=preferredBy||"com2025";
  if(typeof window.visual==="function"&&vizMapReady(preferredBy))return Promise.resolve();
+ if(typeof window.visual==="function"&&vizResolveMapBy(2026))return Promise.resolve();
  if(visualLibPromise)return visualLibPromise;
 
  visualLibPromise=Promise.resolve()
@@ -2750,34 +2691,65 @@ function ensureVisualLib(preferredBy){
    return vizLoadScriptFallback("maps/visual.maps.js");
   })
   .then(function(){
-   var keys;
-   if(/^at/.test(preferredBy)) keys=[preferredBy,"at2025","at2023","at"];
-   else if(preferredBy==="mun") keys=["mun"];
-   else if(preferredBy==="prov") keys=["prov"];
-   else keys=[preferredBy,"com2025","com2023","com2015","com"];
-
-   function tryMap(k){
-    if(!k)return Promise.reject(new Error("No hi ha cap mapa seleccionat."));
-    if(vizMapReady(k))return Promise.resolve(k);
-    return vizLoadOneMap(k).catch(function(){
-     var idx=keys.indexOf(k);
-     return idx>=0&&idx<keys.length-1?tryMap(keys[idx+1]):Promise.reject(new Error("No s'ha pogut carregar cap mapa compatible."));
+   // Carrega el mapa preferit primer i després la resta (best-effort)
+   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
+   var uniq=[],seen={};
+   keys.forEach(function(k){if(!seen[k]&&VISUAL_MAP_FILES[k]){seen[k]=true;uniq.push(k)}});
+   var loaded=[];
+   var chain=Promise.resolve();
+   uniq.forEach(function(k){
+    chain=chain.then(function(){
+     return vizLoadOneMap(k).then(function(){loaded.push(k)}).catch(function(err){
+      console.warn(err);
+      return null;
+     });
     });
-   }
-   return tryMap(keys[0]);
+   });
+   return chain.then(function(){return loaded});
   })
-  .then(function(){
-   var V=vizGetVisualJS();
-   if(typeof window.visual!=="function"&&V&&typeof V.load==="function"){
-    window.visual=function(o){return V.load(o)};
+  .then(function(loaded){
+   if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function"){
+    window.visual=function(o){return VisualJS.load(o)};
    }
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
-   return true;
+   if(!vizResolveMapBy(2026)){
+    var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
+    throw new Error("Cap mapa de comarques disponible. Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
+   }
   })
   .catch(function(e){visualLibPromise=null;throw e});
  return visualLibPromise;
 }
 
+
+/** Dependències de gràfics no-mapa (rank, barres, línies…): jQuery + Flot. */
+function ensureVisualChartDeps(){
+ function patchSetup(){
+  try{
+   if(VisualJS.setup&&VisualJS.setup.lib&&VisualJS.setup.lib.jquery){
+    var B=VISUAL_CDN;
+    VisualJS.setup.lib.jquery.js=B+"lib/jquery.1.8.3.js";
+    VisualJS.setup.lib.jquery.exists=function(){return typeof jQuery==="function"};
+    if(VisualJS.setup.lib.jquery.flot){
+     VisualJS.setup.lib.jquery.flot.js=B+"lib/jquery.flot.js";
+     VisualJS.setup.lib.jquery.flot.exists=function(){return typeof jQuery==="function"&&typeof jQuery.plot==="function"};
+    }
+   }
+  }catch(e){}
+ }
+ if(window.jQuery&&typeof jQuery.plot==="function"){
+  patchSetup();
+  return Promise.resolve();
+ }
+ return vizLoadScriptFallback("lib/jquery.1.8.3.js")
+  .then(function(){return vizLoadScriptFallback("lib/jquery.flot.js")})
+  .then(function(){
+   patchSetup();
+   if(!(window.jQuery&&typeof jQuery.plot==="function")){
+    throw new Error("jQuery.plot no disponible després de carregar Flot");
+   }
+  });
+}
 
 async function renderVizPanel(){
  var panel=$("vizPanel"),status=$("vizStatus"),controls=$("vizControls");
@@ -2926,10 +2898,7 @@ async function renderVizPanel(){
   };
  }
 
- if(status)status.textContent="Preparant dades per a la visualització…";
- await new Promise(function(resolve){setTimeout(resolve,0)});
  var built=vizBuildComarcaShare(state.lastData,buildOptsFromState());
- if(status)status.textContent="Dades preparades. Carregant mapa…";
  if(built.error){
   if(status)status.textContent=built.error;
   if($("vizChart"))$("vizChart").innerHTML="";
@@ -2984,6 +2953,7 @@ async function renderVizPanel(){
     typeOpts+='<option value="line"'+(type==="line"?' selected':'')+'>Línies (evolució)</option>';
    }
    if(type==="cmap"&&typeOpts.indexOf('value="cmap"')<0)type="rank";
+   if(type==="line"&&(built.mapData||[]).length>10)type="rank";
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
@@ -3089,10 +3059,10 @@ async function renderVizPanel(){
     while(s.length>maxChars){
      var cut=s.lastIndexOf(" ",maxChars);
      if(cut<30)cut=maxChars;
-     titleLines.push(s.slice(0,cut));
+     titleLines.push({text:s.slice(0,cut),title:li===0});
      s=s.slice(cut).trim();
     }
-    if(s)titleLines.push(s);
+    if(s)titleLines.push({text:s,title:li===0});
    });
    var titleH=titleLines.length?Math.max(58,titleLines.length*17+10):0;
    var wrap=document.createElementNS("http://www.w3.org/2000/svg","g");
@@ -3104,7 +3074,7 @@ async function renderVizPanel(){
     bg.setAttribute("x","0");bg.setAttribute("y","0");bg.setAttribute("width",String(ow));bg.setAttribute("height",String(titleH));bg.setAttribute("fill","#fff");
     clone.insertBefore(bg,wrap);
     titleLines.forEach(function(line,idx){
-     addText(clone,12,18+idx*17,line,idx===0?13:11,idx===0?600:400,idx===0?"#0f172a":"#475569");
+     addText(clone,12,18+idx*17,line.text,line.title?13:11,line.title?600:400,line.title?"#0f172a":"#475569");
     });
     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH));
     clone.setAttribute("height",String(oh+titleH));
@@ -3173,8 +3143,15 @@ async function renderVizPanel(){
   var scaleMax=built.unitFactor===1000?1000:(built.unitFactor===100?100:maxVal);
 
   if(chartType==="bar"){
-   var baseY=430,topY=100,chartH=baseY-topY;
-   var gap=8,colW=Math.max(22,Math.min(64,(W-32-gap*(rows.length-1))/Math.max(1,rows.length)));
+   var many=rows.length>20;
+   var gap=many?10:8;
+   var colW=many?28:Math.max(22,Math.min(64,(W-32-gap*(rows.length-1))/Math.max(1,rows.length)));
+   var Wbar=Math.max(W,many?32+rows.length*(colW+gap):W);
+   var baseY=many?500:430,topY=100,chartH=baseY-topY;
+   var Hbar=many?700:H;
+   svg.setAttribute("viewBox","0 0 "+Wbar+" "+Hbar);
+   svg.setAttribute("width",String(Wbar));
+   svg.setAttribute("height",String(Hbar));
    rows.forEach(function(r,idx){
     var ratio=Math.max(0,Math.min(1,Number(r.val)/scaleMax));
     var bh=Math.max(2,Math.round(chartH*ratio));
@@ -3184,8 +3161,12 @@ async function renderVizPanel(){
     bar.setAttribute("x",String(x));bar.setAttribute("y",String(baseY-bh));
     bar.setAttribute("width",String(colW));bar.setAttribute("height",String(bh));bar.setAttribute("fill",col);
     svg.appendChild(bar);
-    addText(svg,x+colW/2,baseY-bh-7,Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1})+unitSymbol,11,400,"#0f172a").setAttribute("text-anchor","middle");
-    addText(svg,x+colW/2,baseY+18,String(r.label||r.id||"").slice(0,14),10,400,"#334155").setAttribute("text-anchor","middle");
+    addText(svg,x+colW/2,baseY-bh-7,Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1})+unitSymbol,10,400,"#0f172a").setAttribute("text-anchor","middle");
+    var lab=String(r.label||r.id||"");
+    if(lab.length>18)lab=lab.slice(0,17)+"…";
+    var lt=addText(svg,x+colW/2,baseY+20,lab,9,400,"#334155");
+    lt.setAttribute("text-anchor","start");
+    lt.setAttribute("transform","rotate(55 "+(x+colW/2)+" "+(baseY+20)+")");
    });
    downloadSvg(svg,"barres.svg");
    return;
@@ -3230,7 +3211,7 @@ async function renderVizPanel(){
    rows.forEach(function(r){
     var ratio=Math.max(0,Math.min(1,r.val/scaleMax));
     var px=Math.max(2,Math.round(220*ratio));
-    var col=paletteFill(palette,ratio);
+    var col=r.isRef?refBarColor(palette):paletteFill(palette,ratio);
     var unit=unitSymbol;
     var lab=String(r.label||r.id||"");
     if(lab.length>14)lab=lab.slice(0,13)+"…";
@@ -3251,7 +3232,7 @@ async function renderVizPanel(){
   rows.forEach(function(r,i){
    var ratio=Math.max(0,Math.min(1,Number(r.val)/scaleMax));
    var pct=100*ratio;
-   var col=paletteFill(palette,ratio);
+   var col=r.isRef?refBarColor(palette):paletteFill(palette,ratio);
    h+='<div class="viz-rank-row'+(r.isRef?" viz-rank-ref":"")+'">';
    h+='<div class="viz-rank-lab"><span class="viz-rank-pos">'+(i+1)+'.</span> '+esc(r.label||r.id)+'</div>';
    h+='<div class="viz-rank-barwrap"><div class="viz-rank-bar" style="width:'+pct.toFixed(1)+'%;background:'+col+'"></div></div>';
@@ -3644,15 +3625,7 @@ function drawLineHtml(builtObj,palette){
 
  try{
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
-  var preferredMap=built.geoLevel==="at"?vizMapByForYearAt(yPref):vizMapByForYear(yPref);
-  await Promise.race([
-   ensureVisualLib(preferredMap),
-   new Promise(function(_,reject){
-    setTimeout(function(){reject(new Error("Temps excedit carregant Visual d'Idescat."))},15000);
-   })
-  ]);
-  var resolvedMap=vizResolveMapBy(yPref,built.geoLevel);
-  if(!resolvedMap)throw new Error("Mapa no disponible per a "+(built.geoLevel||"com")+" ("+(yPref!=null?yPref:"any desconegut")+").");
+  await ensureVisualLib(vizMapByForYear(yPref));
  }catch(e){
   if(status)status.textContent="No s'ha pogut carregar Visual (Idescat): "+(e&&e.message?e.message:e);
   return;
@@ -3660,8 +3633,6 @@ function drawLineHtml(builtObj,palette){
  bindControls();
  redraw();
 }
-
-
 /* =====================================================
    RESULTATS
    ===================================================== */
