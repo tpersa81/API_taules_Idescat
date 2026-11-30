@@ -6465,12 +6465,12 @@ async function renderVizPanel(){
   // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
   // fins al color definit. Així el mínim del mapa sempre té color.
   var light={
-   blues:"#6FA8CF",
-   oranges:"#E39A70",
-   greens:"#5FC486",
-   reds:"#DE6A6A",
-   purples:"#C986C2"
-  }[name]||"#B8D3E8";
+   blues:"#8FB9D8",
+   oranges:"#E8AD88",
+   greens:"#70CC9A",
+   reds:"#E88989",
+   purples:"#D59BD1"
+  }[name]||"#A8C7DE";
   var a=hexToRgb(light),t=hexToRgb(target);
   for(var i=0;i<5;i++){
    var f=i/4;
