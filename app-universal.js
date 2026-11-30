@@ -6775,7 +6775,7 @@ async function renderVizPanel(){
     clone.setAttribute("height",String(oh+titleH));
    }
 
-var sourceText="Font: "+(state.provider==="idescat"?"Idescat":exportSourceLabel())+". "+String(state.selected&&state.selected.stat?((state.stats||[]).find(function(s){return String(s.id||s.code)===String(state.selected.stat)})||{}).label||vizTableTitle():vizTableTitle());
+var sourceText="Font: Idescat.";
    if(chartType==="cmap"){
     var geo=String((typeof built!=="undefined"&&built&&built.geoLevel)||"").toLowerCase();
     var filename=geo.indexOf("prov")>=0?"mapa-provincies.svg":
@@ -6805,7 +6805,7 @@ var sourceText="Font: "+(state.provider==="idescat"?"Idescat":exportSourceLabel(
      var legendY=oh+titleH-8;
      var cols=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.color)?grouped.grouped.color:paletteDiscrete((state.viz&&state.viz.palette)||"blues",5);
      var labs=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.label)?grouped.grouped.label:null;
-     if(labs){
+     if(false){
       var lx=12;
       labs.forEach(function(label,i){
        var sw=document.createElementNS("http://www.w3.org/2000/svg","rect");
@@ -6889,6 +6889,12 @@ var sourceText="Font: "+(state.provider==="idescat"?"Idescat":exportSourceLabel(
     var bh=Math.max(2,Math.round(chartH*ratio));
     var x=16+idx*(colW+gap);
     var col=r.isRef?refBarColor((state.viz&&state.viz.palette)||"blues"):paletteFill((state.viz&&state.viz.palette)||"blues",ratio);
+    var track=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    track.setAttribute("x",String(x));track.setAttribute("y",String(topY));
+    track.setAttribute("width",String(colW));track.setAttribute("height",String(chartH));
+    track.setAttribute("fill",paletteDiscrete((state.viz&&state.viz.palette)||"blues",5)[0]);
+    track.setAttribute("opacity","0.28");
+    svg.appendChild(track);
     var bar=document.createElementNS("http://www.w3.org/2000/svg","rect");
     bar.setAttribute("x",String(x));bar.setAttribute("y",String(baseY-bh));
     bar.setAttribute("width",String(colW));bar.setAttribute("height",String(bh));bar.setAttribute("fill",col);
@@ -6900,12 +6906,6 @@ var sourceText="Font: "+(state.provider==="idescat"?"Idescat":exportSourceLabel(
     lt.setAttribute("text-anchor","start");
     lt.setAttribute("transform","rotate(55 "+(x+colW/2)+" "+(baseY+20)+")");
    });
-   // Referència visual del 100% (quan l'escala és percentual/per mil).
-   if(built.unitFactor===100||built.unitFactor===1000){
-    var refY=baseY-chartH*(built.unitFactor===100?1:1);
-    var ref=document.createElementNS("http://www.w3.org/2000/svg","line");ref.setAttribute("x1","10");ref.setAttribute("x2",String(Wbar-10));ref.setAttribute("y1",String(refY));ref.setAttribute("y2",String(refY));ref.setAttribute("stroke","#334155");ref.setAttribute("stroke-dasharray","5 4");svg.appendChild(ref);
-    addText(svg,Wbar-12,refY-6,"100%"+(built.unitFactor===1000?" / 1000‰":""),10,600,"#334155").setAttribute("text-anchor","end");
-   }
    addText(svg,16,Hbar-8,sourceText,10,400,"#475569");
    downloadSvg(svg,"barres.svg");
    return;
@@ -7176,11 +7176,11 @@ function drawLineHtml(builtObj,palette){
    root.innerHTML="";
    var box=document.createElement("div");
    box.className="viz-cmap-legend";
-   box.style.cssText="margin:8px 12px 12px;font:12px Arial,sans-serif;color:#334155;";
-   if(groupedCmap){
+   box.style.cssText="margin:18px 12px 12px;font:12px Arial,sans-serif;color:#334155;";
+   if(false){
     var title=document.createElement("div");
     title.textContent="Intervals";
-    title.style.cssText="font-weight:600;margin-bottom:5px;";
+    title.style.cssText="display:none;";
     box.appendChild(title);
     var row=document.createElement("div");
     row.style.cssText="display:flex;flex-wrap:wrap;gap:8px 14px;";
@@ -7208,7 +7208,7 @@ function drawLineHtml(builtObj,palette){
     if(!vals.length)return;
     var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
     var title=document.createElement("div");
-    title.textContent="Escala";
+    title.textContent="";
     title.style.cssText="font-weight:600;margin-bottom:5px;";
     box.appendChild(title);
     var grad=document.createElement("div");
