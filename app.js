@@ -2691,41 +2691,25 @@ function ensureVisualLib(preferredBy){
  if(typeof window.visual==="function"&&vizMapReady(preferredBy))return Promise.resolve();
  if(typeof window.visual==="function"&&vizResolveMapBy(2026))return Promise.resolve();
  if(visualLibPromise)return visualLibPromise;
-
  visualLibPromise=Promise.resolve()
   .then(function(){return vizLoadScriptFallback("lib/d3.v3.js")})
   .then(function(){return vizLoadScriptFallback("visual.js")})
   .then(function(){return vizLoadScriptFallback("visual.setup.js")})
+  .then(function(){vizEnsureMapNamespace();return vizLoadScriptFallback("maps/visual.maps.js")})
   .then(function(){
-   vizEnsureMapNamespace();
-   return vizLoadScriptFallback("maps/visual.maps.js");
-  })
-  .then(function(){
-   // Carrega el mapa preferit primer i després la resta (best-effort)
-   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
-   var uniq=[],seen={};
-   keys.forEach(function(k){if(!seen[k]&&VISUAL_MAP_FILES[k]){seen[k]=true;uniq.push(k)}});
-   var loaded=[];
-   var chain=Promise.resolve();
-   uniq.forEach(function(k){
-    chain=chain.then(function(){
-     return vizLoadOneMap(k).then(function(){loaded.push(k)}).catch(function(err){
-      console.warn(err);
-      return null;
-     });
-    });
+   var first=preferredBy&&VISUAL_MAP_FILES[preferredBy]?preferredBy:"com2025";
+   return vizLoadOneMap(first).catch(function(){
+    var fallbacks=["com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
+    for(var i=0;i<fallbacks.length;i++){
+     if(VISUAL_MAP_FILES[fallbacks[i]]&&fallbacks[i]!==first)return vizLoadOneMap(fallbacks[i]);
+    }
+    return null;
    });
-   return chain.then(function(){return loaded});
   })
-  .then(function(loaded){
-   if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function"){
-    window.visual=function(o){return VisualJS.load(o)};
-   }
+  .then(function(){
+   if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function")window.visual=function(o){return VisualJS.load(o)};
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
-   if(!vizResolveMapBy(2026)){
-    var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
-    throw new Error("Cap mapa de comarques disponible. Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
-   }
+   if(!vizResolveMapBy(2026))throw new Error("Cap mapa disponible.");
   })
   .catch(function(e){visualLibPromise=null;throw e});
  return visualLibPromise;
@@ -3167,6 +3151,12 @@ async function renderVizPanel(){
     var bh=Math.max(2,Math.round(chartH*ratio));
     var x=16+idx*(colW+gap);
     var col=r.isRef?refBarColor((state.viz&&state.viz.palette)||"blues"):paletteFill((state.viz&&state.viz.palette)||"blues",ratio);
+    var track=document.createElementNS("http://www.w3.org/2000/svg","rect");
+    track.setAttribute("x",String(x));track.setAttribute("y",String(topY));
+    track.setAttribute("width",String(colW));track.setAttribute("height",String(chartH));
+    track.setAttribute("fill",paletteDiscrete((state.viz&&state.viz.palette)||"blues",5)[0]);
+    track.setAttribute("opacity","0.28");
+    svg.appendChild(track);
     var bar=document.createElementNS("http://www.w3.org/2000/svg","rect");
     bar.setAttribute("x",String(x));bar.setAttribute("y",String(baseY-bh));
     bar.setAttribute("width",String(colW));bar.setAttribute("height",String(bh));bar.setAttribute("fill",col);
