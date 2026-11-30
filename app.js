@@ -2739,7 +2739,6 @@ function vizLoadOneMap(key){
 function ensureVisualLib(preferredBy){
  preferredBy=preferredBy||"com2025";
  if(typeof window.visual==="function"&&vizMapReady(preferredBy))return Promise.resolve();
- if(typeof window.visual==="function"&&vizResolveMapBy(2026))return Promise.resolve();
  if(visualLibPromise)return visualLibPromise;
 
  visualLibPromise=Promise.resolve()
@@ -2751,65 +2750,34 @@ function ensureVisualLib(preferredBy){
    return vizLoadScriptFallback("maps/visual.maps.js");
   })
   .then(function(){
-   // Carrega el mapa preferit primer i després la resta (best-effort)
-   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
-   var uniq=[],seen={};
-   keys.forEach(function(k){if(!seen[k]&&VISUAL_MAP_FILES[k]){seen[k]=true;uniq.push(k)}});
-   var loaded=[];
-   var chain=Promise.resolve();
-   uniq.forEach(function(k){
-    chain=chain.then(function(){
-     return vizLoadOneMap(k).then(function(){loaded.push(k)}).catch(function(err){
-      console.warn(err);
-      return null;
-     });
+   var keys;
+   if(/^at/.test(preferredBy)) keys=[preferredBy,"at2025","at2023","at"];
+   else if(preferredBy==="mun") keys=["mun"];
+   else if(preferredBy==="prov") keys=["prov"];
+   else keys=[preferredBy,"com2025","com2023","com2015","com"];
+
+   function tryMap(k){
+    if(!k)return Promise.reject(new Error("No hi ha cap mapa seleccionat."));
+    if(vizMapReady(k))return Promise.resolve(k);
+    return vizLoadOneMap(k).catch(function(){
+     var idx=keys.indexOf(k);
+     return idx>=0&&idx<keys.length-1?tryMap(keys[idx+1]):Promise.reject(new Error("No s'ha pogut carregar cap mapa compatible."));
     });
-   });
-   return chain.then(function(){return loaded});
+   }
+   return tryMap(keys[0]);
   })
-  .then(function(loaded){
-   if(typeof window.visual!=="function"&&window.VisualJS&&typeof VisualJS.load==="function"){
-    window.visual=function(o){return VisualJS.load(o)};
+  .then(function(){
+   var V=vizGetVisualJS();
+   if(typeof window.visual!=="function"&&V&&typeof V.load==="function"){
+    window.visual=function(o){return V.load(o)};
    }
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
-   if(!vizResolveMapBy(2026)){
-    var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
-    throw new Error("Cap mapa de comarques disponible. Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
-   }
+   return true;
   })
   .catch(function(e){visualLibPromise=null;throw e});
  return visualLibPromise;
 }
 
-
-/** Dependències de gràfics no-mapa (rank, barres, línies…): jQuery + Flot. */
-function ensureVisualChartDeps(){
- function patchSetup(){
-  try{
-   if(VisualJS.setup&&VisualJS.setup.lib&&VisualJS.setup.lib.jquery){
-    var B=VISUAL_CDN;
-    VisualJS.setup.lib.jquery.js=B+"lib/jquery.1.8.3.js";
-    VisualJS.setup.lib.jquery.exists=function(){return typeof jQuery==="function"};
-    if(VisualJS.setup.lib.jquery.flot){
-     VisualJS.setup.lib.jquery.flot.js=B+"lib/jquery.flot.js";
-     VisualJS.setup.lib.jquery.flot.exists=function(){return typeof jQuery==="function"&&typeof jQuery.plot==="function"};
-    }
-   }
-  }catch(e){}
- }
- if(window.jQuery&&typeof jQuery.plot==="function"){
-  patchSetup();
-  return Promise.resolve();
- }
- return vizLoadScriptFallback("lib/jquery.1.8.3.js")
-  .then(function(){return vizLoadScriptFallback("lib/jquery.flot.js")})
-  .then(function(){
-   patchSetup();
-   if(!(window.jQuery&&typeof jQuery.plot==="function")){
-    throw new Error("jQuery.plot no disponible després de carregar Flot");
-   }
-  });
-}
 
 async function renderVizPanel(){
  var panel=$("vizPanel"),status=$("vizStatus"),controls=$("vizControls");
