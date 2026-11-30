@@ -6727,6 +6727,8 @@ async function renderVizPanel(){
    }
    if(type==="cmap"&&typeOpts.indexOf('value="cmap"')<0)type="rank";
    if(type==="line"&&((built.mapData||[]).length>10 || (built.periods||[]).length<=1))type="rank";
+   if(type==="pyramid"&&!initialPyramid)type="rank";
+   state.viz.type=type;
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
