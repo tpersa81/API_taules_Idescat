@@ -6818,7 +6818,7 @@ var sourceText="Font: Idescat.";
     // Els colors del mapa es copien des del SVG que VisualJS ja ha dibuixat.
     // En mode Quantils, si hi ha correspondència directa per id, substituïm el color.
     var md=(typeof built!=="undefined"&&built&&Array.isArray(built.mapData))?built.mapData:[];
-    var grouped=(state.viz&&state.viz.mapScale==="intervals")?cmapGrouped(built,(state.viz&&state.viz.palette)||"blues",(state.viz&&state.viz.mapIntervals)||5):null;
+    var grouped=(state.viz&&state.viz.mapScale==="intervals")?cmapGrouped(built,(state.viz&&state.viz.palette)||"blues",(state.viz&&state.viz.mapIntervals)||5,state.viz.mapStartColor,state.viz.mapMiddleColor,state.viz.mapEndColor):null;
     if(grouped&&grouped.data&&grouped.grouped&&Array.isArray(grouped.grouped.color)){
      var byId={};grouped.data.forEach(function(r){byId[String(r.id)]=r});
      var paths=clone.querySelectorAll("path,polygon");
@@ -6836,7 +6836,7 @@ var sourceText="Font: Idescat.";
     if(valsExport.length){
      var legendG=document.createElementNS("http://www.w3.org/2000/svg","g");
      var legendY=oh+titleH+28;
-     var cols=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.color)?grouped.grouped.color:paletteDiscrete((state.viz&&state.viz.palette)||"blues",5);
+     var cols=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.color)?grouped.grouped.color:paletteDiscrete((state.viz&&state.viz.palette)||"blues",5,state.viz&&state.viz.mapStartColor,state.viz&&state.viz.mapMiddleColor,state.viz&&state.viz.mapEndColor);
      var labs=grouped&&grouped.grouped&&Array.isArray(grouped.grouped.label)?grouped.grouped.label:null;
      if(false){
       var lx=12;
