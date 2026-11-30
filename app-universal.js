@@ -6103,7 +6103,7 @@ function vizPyramidDefaultGeo(det){
 function vizBuildPyramid(ds,opts){
  opts=opts||{};
  var det=vizDetectDims(ds);
- if(!vizPyramidAvailable(det))return {error:"La piràmide requereix les dimensions AGE i SEX."};
+ if(!vizPyramidAvailable(det))return {error:"La piràmide requereix les dimensions AGE i SEX amb categories d'homes i dones."};
  var ageDim=vizAgeDim(det),sexDim=det.sexDim,geoDim=det.geoDim;
  var periods=vizAllPeriods(det),periodCode=opts.periodCode||null,periodLabel="";
  if(det.timeDim){
@@ -6118,75 +6118,44 @@ function vizBuildPyramid(ds,opts){
   geoCode=geoCat?String(geoCat.code):"";
  }
  var geoLabel=geoCat?String(geoCat.label||geoCat.code):geoCode;
-
+ var metricDims=(det.dims||[]).filter(function(d){
+  if(det.timeDim&&d.id===det.timeDim.id)return false;
+  if(det.geoDim&&d.id===det.geoDim.id)return false;
+  if(d.id===ageDim.id||d.id===sexDim.id)return false;
+  return vizCats(d).length>=2;
+ });
+ var filters=opts.numFilters&&typeof opts.numFilters==="object"?opts.numFilters:{};
  var fixedDims=vizFixedDims(det);
- var sexCats=vizCats(sexDim).filter(function(s){
-  var code=String(s.code||"").toUpperCase(),lab=vizNorm(s.label);
-  return code!=="TOTAL"&&code!=="TOT"&&code!=="T"&&lab!=="total"&&lab!=="totes"&&lab!=="ambdos sexes"&&lab!=="ambos sexos";
- });
- var sexCodes={};sexCats.forEach(function(s){sexCodes[String(s.code)]=true});
-
- var ageGroups=[
-  {code:"age_lt30",label:"Menys de 30 anys",values:{}},
-  {code:"age_30_44",label:"30 a 44 anys",values:{}},
-  {code:"age_45_54",label:"45 a 54 anys",values:{}},
-  {code:"age_55plus",label:"55 anys i més",values:{}}
- ];
- sexCats.forEach(function(s){ageGroups.forEach(function(g){g.values[String(s.code)]=0})});
-
- function ageGroupIndex(cell){
-  var raw=String(cell&&cell.label||cell&&cell.code||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  var code=String(cell&&cell.code||"").toLowerCase();
-  if(/menys de 30|menos de 30|<\s*30|0\s*(?:-|a|–)\s*29/.test(raw)||/^0(?:-|_)?29$/.test(code))return 0;
-  if(/30\s*(?:a|[-–])\s*44|30\s*[-–]\s*44/.test(raw)||/^30(?:-|_)?44$/.test(code))return 1;
-  if(/45\s*(?:a|[-–])\s*54|45\s*[-–]\s*54/.test(raw)||/^45(?:-|_)?54$/.test(code))return 2;
-  if(/55\s*(?:anys?|anos?)?\s*(?:i|y)\s*(?:mes|m[aá]s)|55\s*\+|55\s*o\s*mes/.test(raw)||/^55(?:-|_)?plus$/.test(code))return 3;
-  var nums=raw.match(/\d+/g)||[];
-  if(nums.length){
-   var lo=Number(nums[0]);
-   if(Number.isFinite(lo))return lo<30?0:(lo<45?1:(lo<55?2:3));
-  }
-  return -1;
+ function matches(r){
+  if(det.timeDim&&periodCode&&String(temporalCategoryCode(r[det.timeDim.id])||"")!==String(periodCode))return false;
+  if(String((r[geoDim.id]||{}).code||"")!==geoCode)return false;
+  if(!metricDims.every(function(d){return String((r[d.id]||{}).code||"")===String(filters[d.id]||"")}))return false;
+  if(!fixedDims.every(function(f){return String((r[f.id]||{}).code||"")===String(f.code)}))return false;
+  return true;
  }
-
- // Agreguem directament les files de dades. Això evita dependre de la
- // correspondència exacta entre els codis de les categories i els objectes
- // de la dimensió, que pot variar en JSON-stat.
- (det.rows||[]).forEach(function(r){
-  var cellCode=function(cell){return String(cell&&cell.code!=null?cell.code:"").trim()};
-  var cellLabel=function(cell){return vizNorm(cell&&cell.label!=null?cell.label:"")};
-  var geoTargetLabel=vizNorm(geoCat&&geoCat.label||"");
-  var periodTargetLabel=vizNorm((periods.find(function(p){return String(p.code)===String(periodCode)})||{}).label||"");
-  if(det.timeDim&&periodCode){
-   var tc=cellCode(r[det.timeDim.id])||cellLabel(r[det.timeDim.id]);
-   if(tc!==String(periodCode)&&tc!==String(periodTargetLabel)&&cellLabel(r[det.timeDim.id])!==String(periodTargetLabel))return;
-  }
-  var gc=cellCode(r[geoDim.id]),gl=cellLabel(r[geoDim.id]);
-  if(gc!==geoCode&&gl!==geoTargetLabel)return;
-  var sc=cellCode(r[sexDim.id]);
-  if(!sexCodes[sc])return;
-  if(!fixedDims.every(function(f){
-   var fc=cellCode(r[f.id]),fl=cellLabel(r[f.id]);
-   return fc===String(f.code)||fl===vizNorm(f.catLabel);
-  }))return;
-  var gi=ageGroupIndex(r[ageDim.id]);
-  if(gi<0)return;
-  var n=Number(r.value);
-  if(Number.isFinite(n))ageGroups[gi].values[sc]+=n;
- });;
-
- var rows=ageGroups.filter(function(g){
-  return sexCats.some(function(s){return Number(g.values[String(s.code)])!==0});
+ var mCode=vizFindSexCode(sexDim,"M"),fCode=vizFindSexCode(sexDim,"F");
+ var sexCats=vizCats(sexDim),sexCodes=sexCats.map(function(c){return String(c.code)});
+ if(!mCode&&sexCodes.length)mCode=sexCodes[0];
+ if(!fCode&&sexCodes.length>1)fCode=sexCodes[1];
+ var ages=vizCats(ageDim).filter(function(a){
+  var s=vizNorm(a.label),code=String(a.code||"").toUpperCase();
+  return code!=="TOTAL"&&code!=="TOT"&&s!=="TOTAL"&&s!=="TOTES";
  });
- if(!sexCats.length)return {error:"No s'han trobat categories de sexe per construir la piràmide."};
+ var rows=ages.map(function(a){
+  var m=0,f=0;
+  (det.rows||[]).forEach(function(r){
+   if(!matches(r)||String((r[ageDim.id]||{}).code||"")!==String(a.code))return;
+   var sc=String((r[sexDim.id]||{}).code||""),n=Number(r.value);
+   if(!Number.isFinite(n))return;
+   if(sc===mCode)m+=n;if(sc===fCode)f+=n;
+  });
+  return {code:String(a.code),label:String(a.label||a.code),male:m,female:f};
+ }).filter(function(r){return r.male!==0||r.female!==0});
  if(!rows.length)return {error:"No s'han trobat dades per construir la piràmide amb la selecció actual."};
-
- return {
-  pyramid:true,ageDim:ageDim,sexDim:sexDim,geoDim:geoDim,geoCode:geoCode,geoLabel:geoLabel,
-  sexCats:sexCats,metricDims:[],fixedDims:fixedDims,periods:periods,periodCode:periodCode,periodLabel:periodLabel,
-  numFilters:{},denFilters:null,useDen:false,unit:"units",unitFactor:1,unitSymbol:"",unitLabel:"Unitats",
-  metricTitle:geoLabel,rows:rows,supportsMap:false,skipped:0,n:rows.length
- };
+ return {pyramid:true,ageDim:ageDim,sexDim:sexDim,geoDim:geoDim,geoCode:geoCode,geoLabel:geoLabel,
+  metricDims:metricDims,fixedDims:fixedDims,periods:periods,periodCode:periodCode,periodLabel:periodLabel,
+  numFilters:filters,denFilters:null,useDen:false,unit:"units",unitFactor:1,unitSymbol:"",unitLabel:"Unitats",
+  metricTitle:geoLabel,rows:rows,supportsMap:false,skipped:0,n:rows.length};
 }
 function vizMetricTitle(metricDims,numFilters,denFilters,unit){
  function part(filters){
@@ -6721,10 +6690,9 @@ async function renderVizPanel(){
 
  var initialDet=vizDetectDims(state.lastData);
  var initialPyramid=vizPyramidAvailable(initialDet);
- var baseBuilt=vizBuildComarcaShare(state.lastData,buildOptsFromState());
  var built=(state.viz.type==="pyramid"&&initialPyramid)
   ?vizBuildPyramid(state.lastData,Object.assign(buildOptsFromState(),{geoCode:state.viz.pyramidGeo||vizPyramidDefaultGeo(initialDet)}))
-  :baseBuilt;
+  :vizBuildComarcaShare(state.lastData,buildOptsFromState());
  if(built.error){
   if(status)status.textContent=built.error;
   if($("vizChart"))$("vizChart").innerHTML="";
@@ -6769,20 +6737,14 @@ async function renderVizPanel(){
    denBlock+='<label>'+esc(d.label||d.id)+'<select id="vizDen_'+esc(d.id)+'">'+optsD+'</select></label>';
   });
   var typeOpts='';
-   var optionBuilt=baseBuilt;
-   var pyramidIsCatalunya=false;
-   if(state.viz.type==="pyramid"&&state.viz.pyramidGeo){
-    var pg=(vizCats(initialDet.geoDim).find(function(g){return String(g.code)===String(state.viz.pyramidGeo)})||{});
-    pyramidIsCatalunya=/^(cat|total)$/i.test(String(state.viz.pyramidGeo))||/catalunya|cataluna/.test(vizNorm(pg.label||""));
-   }
-   if(!pyramidIsCatalunya&&optionBuilt.supportsMap!==false&&vizMapTerritoryCount(optionBuilt.geoDim)>0&&(optionBuilt.geoLevel==="com"||optionBuilt.geoLevel==="mun"||optionBuilt.geoLevel==="prov"||optionBuilt.geoLevel==="at"||optionBuilt.supportsMap)){
-    var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[optionBuilt.geoLevel||"com"]||"Mapa";
+   if(built.supportsMap!==false&&vizMapTerritoryCount(built.geoDim)>0&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
+    var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[built.geoLevel||"com"]||"Mapa";
     typeOpts+='<option value="cmap"'+(type==="cmap"?' selected':'')+'>'+mapLab+'</option>';
    }
    typeOpts+='<option value="rank"'+(type==="rank"?' selected':'')+'>Ranking</option>';
    typeOpts+='<option value="bar"'+(type==="bar"?' selected':'')+'>Barres</option>';
    if(initialPyramid)typeOpts+='<option value="pyramid"'+(type==="pyramid"?' selected':'')+'>Piràmide de població</option>';
-   if((optionBuilt.periods||[]).length>1 && (optionBuilt.mapData||[]).length<=10){
+   if((built.periods||[]).length>1 && (built.mapData||[]).length<=10){
     typeOpts+='<option value="line"'+(type==="line"?' selected':'')+'>Línies (evolució)</option>';
    }
    if(type==="cmap"&&typeOpts.indexOf('value="cmap"')<0)type="rank";
@@ -7143,24 +7105,35 @@ var sourceText="Font: Idescat.";
  }
 function drawPyramidHtml(builtObj,palette){
  var el=$("vizChart");if(!el)return;
- var rows=builtObj.rows||[],sexCats=builtObj.sexCats||[];
- if(!rows.length||sexCats.length<2){el.innerHTML='<div class="empty">No hi ha dades per construir la piràmide.</div>';return}
- var maleCat=sexCats[0],femaleCat=sexCats[1],total=0;
- rows.forEach(function(r){total+=(Number(r.values[String(maleCat.code)])||0)+(Number(r.values[String(femaleCat.code)])||0)});
- if(!total){el.innerHTML="<div class='empty'>No s'han trobat dades per construir la piràmide amb la selecció actual.</div>";return}
- var W=900,H=620,center=W/2,top=82,bottom=72,plotW=330,plotH=H-top-bottom,bandH=plotH/rows.length;
- var maxPct=0;rows.forEach(function(r){maxPct=Math.max(maxPct,(Number(r.values[String(maleCat.code)])||0)/total*100,(Number(r.values[String(femaleCat.code)])||0)/total*100)});
- maxPct=Math.max(1,Math.ceil(maxPct/5)*5);
- var colors=paletteDiscrete(palette,2),fmt=function(v){return Number(v).toLocaleString("ca-ES",{maximumFractionDigits:1})+"%"};
- var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'"><rect width="'+W+'" height="'+H+'" fill="#fff"/>';
- svg+='<text x="'+center+'" y="26" text-anchor="middle" font-size="16" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#0f172a">'+esc("Piràmide de població · "+builtObj.geoLabel+(builtObj.periodLabel?" · "+builtObj.periodLabel:""))+'</text>';
- svg+='<text x="'+(center-plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(maleCat.label||maleCat.code))+'</text><text x="'+(center+plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(femaleCat.label||femaleCat.code))+'</text>';
- for(var t=0;t<=5;t++){var pct=maxPct*t/5,xL=center-plotW*t/5,xR=center+plotW*t/5;svg+='<line x1="'+xL+'" y1="'+top+'" x2="'+xL+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';if(t>0)svg+='<line x1="'+xR+'" y1="'+top+'" x2="'+xR+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';svg+='<text x="'+xL+'" y="'+(H-48)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(pct)+'</text>';if(t>0)svg+='<text x="'+xR+'" y="'+(H-48)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(pct)+'</text>';}
- rows.slice().reverse().forEach(function(r,i){var y=top+i*bandH+3,h=Math.max(8,bandH-6),mPct=(Number(r.values[String(maleCat.code)])||0)/total*100,fPct=(Number(r.values[String(femaleCat.code)])||0)/total*100,mw=mPct/maxPct*plotW,fw=fPct/maxPct*plotW;svg+='<rect x="'+(center-mw)+'" y="'+y+'" width="'+mw+'" height="'+h+'" fill="'+colors[0]+'"/><rect x="'+center+'" y="'+y+'" width="'+fw+'" height="'+h+'" fill="'+colors[1]+'"/><text x="'+center+'" y="'+(y+h/2+4)+'" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#334155">'+esc(r.label)+'</text>';});
- svg+='<line x1="'+center+'" y1="'+top+'" x2="'+center+'" y2="'+(H-bottom)+'" stroke="#334155" stroke-width="1.3"/>';
- var ly=H-18;svg+='<rect x="'+(center-125)+'" y="'+(ly-10)+'" width="10" height="10" fill="'+colors[0]+'"/><text x="'+(center-110)+'" y="'+ly+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(maleCat.label||maleCat.code))+'</text><rect x="'+(center+65)+'" y="'+(ly-10)+'" width="10" height="10" fill="'+colors[1]+'"/><text x="'+(center+80)+'" y="'+ly+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(femaleCat.label||femaleCat.code))+'</text></svg>';
- el.innerHTML='<div class="viz-pyramid">'+svg+'</div>';
+ var rows=builtObj.rows||[];if(!rows.length){el.innerHTML='<div class="empty">No hi ha dades per construir la piràmide.</div>';return}
+ var max=0;rows.forEach(function(r){max=Math.max(max,Math.abs(Number(r.male)||0),Math.abs(Number(r.female)||0))});if(!max)max=1;
+ var W=900,H=Math.max(460,rows.length*24+120),center=W/2,top=70,bottom=48,plotW=380,rowH=(H-top-bottom)/Math.max(1,rows.length);
+ var colors=paletteDiscrete(palette,5),maleColor=colors[4],femaleColor=colors[2];
+ function fmt(v){return Number(v).toLocaleString("ca-ES",{maximumFractionDigits:2})}
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'">';
+ svg+='<rect width="'+W+'" height="'+H+'" fill="#fff"/>';
+ svg+='<text x="'+center+'" y="24" text-anchor="middle" font-size="15" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#0f172a">'+esc("Piràmide de població · "+builtObj.geoLabel+(builtObj.periodLabel?" · "+builtObj.periodLabel:""))+'</text>';
+ svg+='<text x="'+(center-plotW/2)+'" y="48" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" fill="#475569">Homes</text>';
+ svg+='<text x="'+(center+plotW/2)+'" y="48" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" fill="#475569">Dones</text>';
+ for(var t=0;t<=5;t++){
+  var xL=center-plotW*t/5,xR=center+plotW*t/5;
+  svg+='<line x1="'+xL+'" y1="'+top+'" x2="'+xL+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';
+  if(t>0)svg+='<line x1="'+xR+'" y1="'+top+'" x2="'+xR+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';
+  svg+='<text x="'+xL+'" y="'+(H-20)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
+  svg+='<text x="'+xR+'" y="'+(H-20)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
+ }
+ rows.slice().reverse().forEach(function(r,i){
+  var y=top+i*rowH+2,h=Math.max(8,rowH-4),mw=Math.abs(Number(r.male)||0)/max*plotW,fw=Math.abs(Number(r.female)||0)/max*plotW;
+  svg+='<rect x="'+(center-mw)+'" y="'+y+'" width="'+mw+'" height="'+h+'" fill="'+maleColor+'"/>';
+  svg+='<rect x="'+center+'" y="'+y+'" width="'+fw+'" height="'+h+'" fill="'+femaleColor+'"/>';
+  svg+='<text x="'+center+'" y="'+(y+h/2+3)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(r.label)+'</text>';
+ });
+ svg+='<line x1="'+center+'" y1="'+top+'" x2="'+center+'" y2="'+(H-bottom)+'" stroke="#64748b"/>';
+ svg+='<rect x="'+(center-150)+'" y="'+(H-42)+'" width="10" height="10" fill="'+maleColor+'"/><text x="'+(center-136)+'" y="'+(H-33)+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">Homes</text>';
+ svg+='<rect x="'+(center+90)+'" y="'+(H-42)+'" width="10" height="10" fill="'+femaleColor+'"/><text x="'+(center+104)+'" y="'+(H-33)+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">Dones</text>';
+ svg+='</svg>';el.innerHTML='<div class="viz-pyramid">'+svg+'</div>';
 }
+ 
 function drawLineHtml(builtObj,palette){
   var el=document.getElementById("vizChart");
   if(!el)return;
