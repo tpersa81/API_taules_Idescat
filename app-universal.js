@@ -6153,23 +6153,27 @@ function vizBuildPyramid(ds,opts){
  // correspondència exacta entre els codis de les categories i els objectes
  // de la dimensió, que pot variar en JSON-stat.
  (det.rows||[]).forEach(function(r){
+  var cellCode=function(cell){return String(cell&&cell.code!=null?cell.code:"").trim()};
+  var cellLabel=function(cell){return vizNorm(cell&&cell.label!=null?cell.label:"")};
+  var geoTargetLabel=vizNorm(geoCat&&geoCat.label||"");
+  var periodTargetLabel=vizNorm((periods.find(function(p){return String(p.code)===String(periodCode)})||{}).label||"");
   if(det.timeDim&&periodCode){
-   var tc=temporalCategoryCode(r[det.timeDim.id]);
-   if(String(tc==null?"":tc)!==String(periodCode))return;
+   var tc=cellCode(r[det.timeDim.id])||cellLabel(r[det.timeDim.id]);
+   if(tc!==String(periodCode)&&tc!==String(periodTargetLabel)&&cellLabel(r[det.timeDim.id])!==String(periodTargetLabel))return;
   }
-  var gc=String((r[geoDim.id]||{}).code==null?"":(r[geoDim.id]||{}).code);
-  if(gc!==geoCode)return;
-  var sc=String((r[sexDim.id]||{}).code==null?"":(r[sexDim.id]||{}).code);
+  var gc=cellCode(r[geoDim.id]),gl=cellLabel(r[geoDim.id]);
+  if(gc!==geoCode&&gl!==geoTargetLabel)return;
+  var sc=cellCode(r[sexDim.id]);
   if(!sexCodes[sc])return;
   if(!fixedDims.every(function(f){
-   var fc=(r[f.id]||{}).code;
-   return fc!=null&&String(fc)===String(f.code);
+   var fc=cellCode(r[f.id]),fl=cellLabel(r[f.id]);
+   return fc===String(f.code)||fl===vizNorm(f.catLabel);
   }))return;
   var gi=ageGroupIndex(r[ageDim.id]);
   if(gi<0)return;
   var n=Number(r.value);
   if(Number.isFinite(n))ageGroups[gi].values[sc]+=n;
- });
+ });;
 
  var rows=ageGroups.filter(function(g){
   return sexCats.some(function(s){return Number(g.values[String(s.code)])!==0});
@@ -6717,9 +6721,10 @@ async function renderVizPanel(){
 
  var initialDet=vizDetectDims(state.lastData);
  var initialPyramid=vizPyramidAvailable(initialDet);
+ var baseBuilt=vizBuildComarcaShare(state.lastData,buildOptsFromState());
  var built=(state.viz.type==="pyramid"&&initialPyramid)
   ?vizBuildPyramid(state.lastData,Object.assign(buildOptsFromState(),{geoCode:state.viz.pyramidGeo||vizPyramidDefaultGeo(initialDet)}))
-  :vizBuildComarcaShare(state.lastData,buildOptsFromState());
+  :baseBuilt;
  if(built.error){
   if(status)status.textContent=built.error;
   if($("vizChart"))$("vizChart").innerHTML="";
@@ -6764,14 +6769,15 @@ async function renderVizPanel(){
    denBlock+='<label>'+esc(d.label||d.id)+'<select id="vizDen_'+esc(d.id)+'">'+optsD+'</select></label>';
   });
   var typeOpts='';
-   if(built.supportsMap!==false&&vizMapTerritoryCount(built.geoDim)>0&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
-    var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[built.geoLevel||"com"]||"Mapa";
+   var optionBuilt=baseBuilt;
+   if(optionBuilt.supportsMap!==false&&vizMapTerritoryCount(optionBuilt.geoDim)>0&&(optionBuilt.geoLevel==="com"||optionBuilt.geoLevel==="mun"||optionBuilt.geoLevel==="prov"||optionBuilt.geoLevel==="at"||optionBuilt.supportsMap)){
+    var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[optionBuilt.geoLevel||"com"]||"Mapa";
     typeOpts+='<option value="cmap"'+(type==="cmap"?' selected':'')+'>'+mapLab+'</option>';
    }
    typeOpts+='<option value="rank"'+(type==="rank"?' selected':'')+'>Ranking</option>';
    typeOpts+='<option value="bar"'+(type==="bar"?' selected':'')+'>Barres</option>';
    if(initialPyramid)typeOpts+='<option value="pyramid"'+(type==="pyramid"?' selected':'')+'>Piràmide de població</option>';
-   if((built.periods||[]).length>1 && (built.mapData||[]).length<=10){
+   if((optionBuilt.periods||[]).length>1 && (optionBuilt.mapData||[]).length<=10){
     typeOpts+='<option value="line"'+(type==="line"?' selected':'')+'>Línies (evolució)</option>';
    }
    if(type==="cmap"&&typeOpts.indexOf('value="cmap"')<0)type="rank";
@@ -7133,54 +7139,22 @@ var sourceText="Font: Idescat.";
 function drawPyramidHtml(builtObj,palette){
  var el=$("vizChart");if(!el)return;
  var rows=builtObj.rows||[],sexCats=builtObj.sexCats||[];
- if(!rows.length||!sexCats.length){el.innerHTML='<div class="empty">No hi ha dades per construir la piràmide.</div>';return}
- var max=0;
- rows.forEach(function(r){sexCats.forEach(function(s){max=Math.max(max,Math.abs(Number(r.values[String(s.code)])||0))})});
- if(!max)max=1;
- var W=900,H=Math.max(500,rows.length*78+120),center=W/2,top=82,bottom=58,plotW=360,rowH=(H-top-bottom)/Math.max(1,rows.length);
- var colors=paletteDiscrete(palette,Math.max(2,sexCats.length));
- var fmt=function(v){return Number(v).toLocaleString("ca-ES",{maximumFractionDigits:0})};
- var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'">';
- svg+='<rect width="'+W+'" height="'+H+'" fill="#fff"/>';
- svg+='<text x="'+center+'" y="24" text-anchor="middle" font-size="15" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#0f172a">'+esc("Piràmide de població · "+builtObj.geoLabel+(builtObj.periodLabel?" · "+builtObj.periodLabel:""))+'</text>';
- svg+='<text x="'+(center-plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(sexCats[0].label||sexCats[0].code))+'</text>';
- if(sexCats.length===2)svg+='<text x="'+(center+plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(sexCats[1].label||sexCats[1].code))+'</text>';
- for(var t=0;t<=5;t++){
-  var xL=center-plotW*t/5,xR=center+plotW*t/5;
-  svg+='<line x1="'+xL+'" y1="'+top+'" x2="'+xL+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';
-  if(t>0)svg+='<line x1="'+xR+'" y1="'+top+'" x2="'+xR+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';
-  if(t>0){
-   svg+='<text x="'+xL+'" y="'+(H-24)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
-   svg+='<text x="'+xR+'" y="'+(H-24)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
-  }
- }
- rows.slice().reverse().forEach(function(r,i){
-  var y=top+i*rowH+8,h=Math.max(30,rowH-16);
-  // Cada grup d'edat és una barra independent i té separació vertical.
-  var male=Number(r.values[String(sexCats[0].code)])||0;
-  var mw=Math.abs(male)/max*plotW;
-  svg+='<rect x="'+(center-mw)+'" y="'+y+'" width="'+mw+'" height="'+h+'" fill="'+colors[0]+'"/>';
-  if(sexCats.length>1){
-   var female=Number(r.values[String(sexCats[1].code)])||0;
-   var fw=Math.abs(female)/max*plotW;
-   svg+='<rect x="'+center+'" y="'+y+'" width="'+fw+'" height="'+h+'" fill="'+colors[1]+'"/>';
-  }
-  // Si hi ha més de dues categories de sexe, les mostrem com a barres addicionals
-  // dins de la mateixa franja, però el cas habitual Homes/Dones queda convencional.
-  for(var si=2;si<sexCats.length;si++){
-   var v=Number(r.values[String(sexCats[si].code)])||0,w=Math.abs(v)/max*plotW;
-   var yy=y+si*(h/(sexCats.length+1));
-   svg+='<rect x="'+center+'" y="'+yy+'" width="'+w+'" height="'+Math.max(4,h/(sexCats.length+1)-2)+'" fill="'+colors[si]+'"/>';
-  }
-  svg+='<text x="'+center+'" y="'+(y+h/2+4)+'" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#334155">'+esc(r.label)+'</text>';
- });
- svg+='<line x1="'+center+'" y1="'+top+'" x2="'+center+'" y2="'+(H-bottom)+'" stroke="#64748b" stroke-width="1.2"/>';
- var lx=center-150,ly=H-6;
- sexCats.forEach(function(s,i){
-  var x=lx+i*150;
-  svg+='<rect x="'+x+'" y="'+(ly-10)+'" width="10" height="10" fill="'+colors[i]+'"/><text x="'+(x+14)+'" y="'+ly+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(s.label||s.code))+'</text>';
- });
- svg+='</svg>';el.innerHTML='<div class="viz-pyramid">'+svg+'</div>';
+ if(!rows.length||sexCats.length<2){el.innerHTML='<div class="empty">No hi ha dades per construir la piràmide.</div>';return}
+ var maleCat=sexCats[0],femaleCat=sexCats[1],total=0;
+ rows.forEach(function(r){total+=(Number(r.values[String(maleCat.code)])||0)+(Number(r.values[String(femaleCat.code)])||0)});
+ if(!total){el.innerHTML="<div class='empty'>No s'han trobat dades per construir la piràmide amb la selecció actual.</div>";return}
+ var W=900,H=620,center=W/2,top=82,bottom=72,plotW=330,plotH=H-top-bottom,bandH=plotH/rows.length;
+ var maxPct=0;rows.forEach(function(r){maxPct=Math.max(maxPct,(Number(r.values[String(maleCat.code)])||0)/total*100,(Number(r.values[String(femaleCat.code)])||0)/total*100)});
+ maxPct=Math.max(1,Math.ceil(maxPct/5)*5);
+ var colors=paletteDiscrete(palette,2),fmt=function(v){return Number(v).toLocaleString("ca-ES",{maximumFractionDigits:1})+"%"};
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'"><rect width="'+W+'" height="'+H+'" fill="#fff"/>';
+ svg+='<text x="'+center+'" y="26" text-anchor="middle" font-size="16" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#0f172a">'+esc("Piràmide de població · "+builtObj.geoLabel+(builtObj.periodLabel?" · "+builtObj.periodLabel:""))+'</text>';
+ svg+='<text x="'+(center-plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(maleCat.label||maleCat.code))+'</text><text x="'+(center+plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(femaleCat.label||femaleCat.code))+'</text>';
+ for(var t=0;t<=5;t++){var pct=maxPct*t/5,xL=center-plotW*t/5,xR=center+plotW*t/5;svg+='<line x1="'+xL+'" y1="'+top+'" x2="'+xL+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';if(t>0)svg+='<line x1="'+xR+'" y1="'+top+'" x2="'+xR+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';svg+='<text x="'+xL+'" y="'+(H-48)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(pct)+'</text>';if(t>0)svg+='<text x="'+xR+'" y="'+(H-48)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(pct)+'</text>';}
+ rows.slice().reverse().forEach(function(r,i){var y=top+i*bandH+3,h=Math.max(8,bandH-6),mPct=(Number(r.values[String(maleCat.code)])||0)/total*100,fPct=(Number(r.values[String(femaleCat.code)])||0)/total*100,mw=mPct/maxPct*plotW,fw=fPct/maxPct*plotW;svg+='<rect x="'+(center-mw)+'" y="'+y+'" width="'+mw+'" height="'+h+'" fill="'+colors[0]+'"/><rect x="'+center+'" y="'+y+'" width="'+fw+'" height="'+h+'" fill="'+colors[1]+'"/><text x="'+center+'" y="'+(y+h/2+4)+'" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#334155">'+esc(r.label)+'</text>';});
+ svg+='<line x1="'+center+'" y1="'+top+'" x2="'+center+'" y2="'+(H-bottom)+'" stroke="#334155" stroke-width="1.3"/>';
+ var ly=H-18;svg+='<rect x="'+(center-125)+'" y="'+(ly-10)+'" width="10" height="10" fill="'+colors[0]+'"/><text x="'+(center-110)+'" y="'+ly+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(maleCat.label||maleCat.code))+'</text><rect x="'+(center+65)+'" y="'+(ly-10)+'" width="10" height="10" fill="'+colors[1]+'"/><text x="'+(center+80)+'" y="'+ly+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(femaleCat.label||femaleCat.code))+'</text></svg>';
+ el.innerHTML='<div class="viz-pyramid">'+svg+'</div>';
 }
 function drawLineHtml(builtObj,palette){
   var el=document.getElementById("vizChart");
