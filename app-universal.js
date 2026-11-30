@@ -5872,7 +5872,7 @@ function vizDetectDims(ds){
  var timeDim=dd.find(function(d){return temporal(d)})||null;
  var sexDim=dd.find(function(d){
   var id=vizNorm(d.id),lab=vizNorm(d.label);
-  if(/^(sexe|sex|sexo)$/.test(id)||/(^|\b)(sexe|sex|sexo)(\b|$)/.test(lab))return true;
+  if(/^(sexe|sex|sexo|gender)$/.test(id)||id.indexOf("sex")===0||/(^|\b)(sexe|sex|sexo|gender)(\b|$)/.test(lab))return true;
   return false;
  });
  if(!sexDim){
@@ -6063,9 +6063,25 @@ function vizFiltersComplete(filters,metricDims){
 function vizAgeDim(det){
  var ds=det&&det.dims||[];
  return ds.find(function(d){
-  var id=vizNorm(d.id),lab=vizNorm(d.label);
-  return id==="AGE"||id==="EDAT"||/(^|\b)(EDAT|AGE)(\b|$)/.test(lab);
+  var id=vizNorm(d.id),lab=vizNorm(d.label),cats=vizCats(d);
+  if(id==="age"||id==="edat"||id.indexOf("age")>=0||id.indexOf("edat")>=0)return true;
+  if(/(^|\b)(edat|age)(\b|$)/.test(lab))return true;
+  // Algunes taules d'Idescat anomenen la dimensió per grups d'edat
+  // sense incloure literalment AGE/EDAT en el nom de la dimensió.
+  var ageLike=cats.length>=3&&cats.some(function(x){
+   var s=vizNorm(x.label),code=String(x.code||"").toUpperCase();
+   return /\b\d{1,3}\s*(?:anys?|años?)\b/.test(s) ||
+          /\b\d{1,3}\s*[-–]\s*\d{1,3}\b/.test(s) ||
+          /^(?:0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99|100)$/.test(code);
+  });
+  return ageLike;
  })||null;
+}
+function vizMapTerritoryCount(geoDim){
+ if(!geoDim)return 0;
+ return vizCats(geoDim).filter(function(g){
+  return !vizIsExcludedGeo(g.label,g.code);
+ }).length;
 }
 function vizPyramidAvailable(det){
  var age=vizAgeDim(det),sex=det&&det.sexDim;
@@ -6721,7 +6737,7 @@ async function renderVizPanel(){
    denBlock+='<label>'+esc(d.label||d.id)+'<select id="vizDen_'+esc(d.id)+'">'+optsD+'</select></label>';
   });
   var typeOpts='';
-   if(built.supportsMap!==false&&(built.mapData||[]).length>0&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
+   if(built.supportsMap!==false&&vizMapTerritoryCount(built.geoDim)>0&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
     var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[built.geoLevel||"com"]||"Mapa";
     typeOpts+='<option value="cmap"'+(type==="cmap"?' selected':'')+'>'+mapLab+'</option>';
    }
