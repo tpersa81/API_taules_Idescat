@@ -6465,11 +6465,11 @@ async function renderVizPanel(){
   // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
   // fins al color definit. Així el mínim del mapa sempre té color.
   var light={
-   blues:"#B8D3E8",
-   oranges:"#F3CDBB",
-   greens:"#B7E3C8",
-   reds:"#F0B7B7",
-   purples:"#E8C4E4"
+   blues:"#8FB9D8",
+   oranges:"#E8A77E",
+   greens:"#7BCB9A",
+   reds:"#E58A8A",
+   purples:"#D99AD2"
   }[name]||"#B8D3E8";
   var a=hexToRgb(light),t=hexToRgb(target);
   for(var i=0;i<5;i++){
@@ -7141,8 +7141,13 @@ function drawLineHtml(builtObj,palette){
       btn.onclick=function(e){
        e.preventDefault();
        paletteEl.value=btn.getAttribute("data-palette");
+       var pk=paletteEl.value;
+       var grad=picker.querySelector(".viz-palette-current-grad");
+       var cur=picker.querySelector(".viz-palette-current");
+       if(grad)grad.style.background="linear-gradient(to right,"+paletteDiscrete(pk,5).join(",")+")";
+       if(cur)cur.title=({blues:"Blaus",greens:"Verds",oranges:"Taronges",purples:"Liles",reds:"Vermells"})[pk]||"Blaus";
        menu.style.display="none";
-       paletteEl.dispatchEvent(new Event("change",{bubbles:true}));
+       redraw();
       };
      });
     }
