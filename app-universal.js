@@ -6688,18 +6688,26 @@ async function renderVizPanel(){
   var metricTitle=(state.viz&&state.viz._lastMetricTitle)||"";
   var periodTitle=(state.viz&&state.viz._lastPeriodLabel)||"";
 
-  function downloadSvg(svg,filename){
-   svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
-   var els=svg.querySelectorAll("*");
-   for(var i=0;i<els.length;i++){
+  function inlineStylesFromSource(source,target){
+   if(!source||!target)return;
+   var src=[source].concat([].slice.call(source.querySelectorAll("*")));
+   var dst=[target].concat([].slice.call(target.querySelectorAll("*")));
+   var n=Math.min(src.length,dst.length);
+   for(var i=0;i<n;i++){
     try{
-     var cs=window.getComputedStyle(els[i]);
-     if(cs.fill&&cs.fill!=="none")els[i].setAttribute("fill",cs.fill);
-     if(cs.stroke&&cs.stroke!=="none")els[i].setAttribute("stroke",cs.stroke);
-     if(cs.strokeWidth)els[i].setAttribute("stroke-width",cs.strokeWidth);
-     if(cs.opacity&&cs.opacity!=="1")els[i].setAttribute("opacity",cs.opacity);
+     var cs=window.getComputedStyle(src[i]);
+     if(cs.fill&&cs.fill!=="none")dst[i].setAttribute("fill",cs.fill);
+     if(cs.stroke&&cs.stroke!=="none")dst[i].setAttribute("stroke",cs.stroke);
+     if(cs.strokeWidth&&cs.strokeWidth!=="0px")dst[i].setAttribute("stroke-width",cs.strokeWidth);
+     if(cs.opacity&&cs.opacity!=="1")dst[i].setAttribute("opacity",cs.opacity);
+     if(cs.fontFamily)dst[i].setAttribute("font-family",cs.fontFamily);
+     if(cs.fontSize)dst[i].setAttribute("font-size",cs.fontSize);
+     if(cs.fontWeight)dst[i].setAttribute("font-weight",cs.fontWeight);
     }catch(e){}
    }
+  }
+  function downloadSvg(svg,filename){
+   svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
    var ser=new XMLSerializer().serializeToString(svg);
    var blob=new Blob([ser],{type:"image/svg+xml;charset=utf-8"});
    var url=URL.createObjectURL(blob);
@@ -6732,11 +6740,23 @@ async function renderVizPanel(){
     return;
    }
    var clone=existing.cloneNode(true);
+   inlineStylesFromSource(existing,clone);
    var vb=clone.viewBox&&clone.viewBox.baseVal;
    var ow=vb&&vb.width?vb.width:(clone.clientWidth||900);
    var oh=vb&&vb.height?vb.height:(clone.clientHeight||420);
-   var titleLines=[tableTitle,metricTitle,periodTitle].filter(function(x){return String(x||"").trim()});
-   var titleH=titleLines.length?58:0;
+   var rawTitleLines=[tableTitle,metricTitle,periodTitle].filter(function(x){return String(x||"").trim()});
+   var titleLines=[];
+   rawTitleLines.forEach(function(line,li){
+    var s=String(line),maxChars=li===0?78:96;
+    while(s.length>maxChars){
+     var cut=s.lastIndexOf(" ",maxChars);
+     if(cut<30)cut=maxChars;
+     titleLines.push(s.slice(0,cut));
+     s=s.slice(cut).trim();
+    }
+    if(s)titleLines.push(s);
+   });
+   var titleH=titleLines.length?Math.max(58,titleLines.length*17+10):0;
    var wrap=document.createElementNS("http://www.w3.org/2000/svg","g");
    while(clone.firstChild)wrap.appendChild(clone.firstChild);
    if(titleH)wrap.setAttribute("transform","translate(0,"+titleH+")");
@@ -6746,7 +6766,7 @@ async function renderVizPanel(){
     bg.setAttribute("x","0");bg.setAttribute("y","0");bg.setAttribute("width",String(ow));bg.setAttribute("height",String(titleH));bg.setAttribute("fill","#fff");
     clone.insertBefore(bg,wrap);
     titleLines.forEach(function(line,idx){
-     addText(clone,12,18+idx*17,line,idx===0?14:11,idx===0?600:400,idx===0?"#0f172a":"#475569");
+     addText(clone,12,18+idx*17,line,idx===0?13:11,idx===0?600:400,idx===0?"#0f172a":"#475569");
     });
     clone.setAttribute("viewBox","0 0 "+ow+" "+(oh+titleH));
     clone.setAttribute("height",String(oh+titleH));
@@ -6758,36 +6778,21 @@ async function renderVizPanel(){
       (geo.indexOf("mun")>=0?"mapa-municipis.svg":
       (geo.indexOf("at")>=0?"mapa-ambits.svg":"mapa-comarques.svg"));
 
-    // VisualJS aplica els colors mitjançant CSS. Els fem inline perquè l'SVG
-    // exportat no depengui del visual.css extern.
+    // Els colors del mapa es copien des del SVG que VisualJS ja ha dibuixat.
+    // En mode Quantils, si hi ha correspondència directa per id, substituïm el color.
     var md=(typeof built!=="undefined"&&built&&Array.isArray(built.mapData))?built.mapData:[];
-    var byId={};md.forEach(function(r){byId[String(r.id)]=r});
-    var vals=md.map(function(r){return Number(r.val)}).filter(Number.isFinite);
-    var vmin=vals.length?Math.min.apply(null,vals):0;
-    var vmax=vals.length?Math.max.apply(null,vals):1;
     var grouped=(state.viz&&state.viz.mapScale==="intervals")?cmapGrouped(built,(state.viz&&state.viz.palette)||"blues",(state.viz&&state.viz.mapIntervals)||5):null;
-    var gById={};
-    if(grouped&&grouped.data)grouped.data.forEach(function(r){gById[String(r.id)]=r.group});
-    var paths=clone.querySelectorAll("path,polygon");
-    for(var pi=0;pi<paths.length;pi++){
-     var pe=paths[pi],pid=String(pe.getAttribute("id")||pe.getAttribute("data-id")||"");
-     var row=byId[pid];
-     if(!row){
-      var cls=String(pe.getAttribute("class")||"");
-      var m=cls.match(/(?:^|\\s)([A-Za-z0-9_-]+)(?:\\s|$)/);
-      if(m)row=byId[m[1]];
-     }
-     if(row){
-      var col;
-      if(grouped&&gById[String(row.id)]){
-       var gi=gById[String(row.id)]-1;
-       col=(grouped.grouped.color||[])[gi]||paletteFill((state.viz&&state.viz.palette)||"blues",0.5);
-      }else{
-       var ratio=vmax===vmin?0.5:(Number(row.val)-vmin)/(vmax-vmin);
-       col=paletteDiscrete((state.viz&&state.viz.palette)||"blues",21)[Math.max(0,Math.min(20,Math.round(ratio*20)))];
+    if(grouped&&grouped.data&&grouped.grouped&&Array.isArray(grouped.grouped.color)){
+     var byId={};grouped.data.forEach(function(r){byId[String(r.id)]=r});
+     var paths=clone.querySelectorAll("path,polygon");
+     for(var pi=0;pi<paths.length;pi++){
+      var pe=paths[pi],pid=String(pe.getAttribute("id")||pe.getAttribute("data-id")||"");
+      var row=byId[pid];
+      if(row){
+       var gi=Math.max(0,Number(row.group||1)-1);
+       pe.setAttribute("fill",grouped.grouped.color[gi]||pe.getAttribute("fill")||"#cccccc");
+       pe.setAttribute("stroke","#fff");
       }
-      pe.setAttribute("fill",col);
-      pe.setAttribute("stroke","#fff");
      }
     }
     downloadSvg(clone,filename);
