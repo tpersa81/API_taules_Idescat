@@ -6119,39 +6119,65 @@ function vizBuildPyramid(ds,opts){
  }
  var geoLabel=geoCat?String(geoCat.label||geoCat.code):geoCode;
 
- // La piràmide no utilitza numerador/denominador ni selecció de mètriques:
- // representa directament TOTES les categories d'edat i de sexe, excepte totals.
  var fixedDims=vizFixedDims(det);
  var sexCats=vizCats(sexDim).filter(function(s){
   var code=String(s.code||"").toUpperCase(),lab=vizNorm(s.label);
   return code!=="TOTAL"&&code!=="TOT"&&code!=="T"&&lab!=="total"&&lab!=="totes"&&lab!=="ambdos sexes"&&lab!=="ambos sexos";
  });
- var ages=vizCats(ageDim).filter(function(a){
-  var s=vizNorm(a.label),code=String(a.code||"").toUpperCase();
-  return code!=="TOTAL"&&code!=="TOT"&&s!=="TOTAL"&&s!=="TOTES";
- });
+
+ // La piràmide treballa amb quatre grups d'edat estàndard.
+ // Si l'API ja els proporciona agrupats, es conserven; si proporciona
+ // franges més detallades, s'agreguen a <30, 30–44, 45–54 i 55+.
+ var ageGroups=[
+  {code:"age_lt30",label:"Menys de 30 anys",values:{}},
+  {code:"age_30_44",label:"30 a 44 anys",values:{}},
+  {code:"age_45_54",label:"45 a 54 anys",values:{}},
+  {code:"age_55plus",label:"55 anys i més",values:{}}
+ ];
+ sexCats.forEach(function(s){ageGroups.forEach(function(g){g.values[String(s.code)]=0})});
+
+ function ageGroupIndex(cat){
+  var raw=String(cat.label||cat.code||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var code=String(cat.code||"").toLowerCase();
+  if(/menys de 30|menos de 30|<\s*30|0\s*(?:-|a|–)\s*29/.test(raw)||/^0(?:-|_)?29$/.test(code))return 0;
+  if(/30\s*(?:a|[-–])\s*44|30\s*[-–]\s*44/.test(raw)||/^30(?:-|_)?44$/.test(code))return 1;
+  if(/45\s*(?:a|[-–])\s*54|45\s*[-–]\s*54/.test(raw)||/^45(?:-|_)?54$/.test(code))return 2;
+  if(/55\s*(?:anys?|anos?)?\s*(?:i|y)\s*(?:mes|m[aá]s)|55\s*\+|55\s*o\s*mes/.test(raw)||/^55(?:-|_)?plus$/.test(code))return 3;
+  // Franges individuals o codis numèrics: les classifiquem pel límit inferior.
+  var nums=raw.match(/\d+/g)||[];
+  if(nums.length){
+   var lo=Number(nums[0]);
+   if(Number.isFinite(lo))return lo<30?0:(lo<45?1:(lo<55?2:3));
+  }
+  return -1;
+ }
+
  function matches(r){
   if(det.timeDim&&periodCode&&String(temporalCategoryCode(r[det.timeDim.id])||"")!==String(periodCode))return false;
   if(String((r[geoDim.id]||{}).code||"")!==geoCode)return false;
   if(!fixedDims.every(function(f){return String((r[f.id]||{}).code||"")===String(f.code)}))return false;
   return true;
  }
- var rows=ages.map(function(a){
-  var values={};
-  sexCats.forEach(function(s){values[String(s.code)]=0});
+
+ (vizCats(ageDim)||[]).forEach(function(a){
+  var gi=ageGroupIndex(a);
+  if(gi<0)return;
+  var g=ageGroups[gi];
   (det.rows||[]).forEach(function(r){
    if(!matches(r)||String((r[ageDim.id]||{}).code||"")!==String(a.code))return;
    var sc=String((r[sexDim.id]||{}).code||"");
-   if(!Object.prototype.hasOwnProperty.call(values,sc))return;
+   if(!Object.prototype.hasOwnProperty.call(g.values,sc))return;
    var n=Number(r.value);
-   if(Number.isFinite(n))values[sc]+=n;
+   if(Number.isFinite(n))g.values[sc]+=n;
   });
-  return {code:String(a.code),label:String(a.label||a.code),values:values};
- }).filter(function(r){
-  return sexCats.some(function(s){return Number(r.values[String(s.code)])!==0});
  });
- if(!sexCats.length||!ages.length)return {error:"No s'han trobat categories d'edat i sexe per construir la piràmide."};
+
+ var rows=ageGroups.filter(function(g){
+  return sexCats.some(function(s){return Number(g.values[String(s.code)])!==0});
+ });
+ if(!sexCats.length)return {error:"No s'han trobat categories de sexe per construir la piràmide."};
  if(!rows.length)return {error:"No s'han trobat dades per construir la piràmide amb la selecció actual."};
+
  return {
   pyramid:true,ageDim:ageDim,sexDim:sexDim,geoDim:geoDim,geoCode:geoCode,geoLabel:geoLabel,
   sexCats:sexCats,metricDims:[],fixedDims:fixedDims,periods:periods,periodCode:periodCode,periodLabel:periodLabel,
@@ -7112,43 +7138,48 @@ function drawPyramidHtml(builtObj,palette){
  var max=0;
  rows.forEach(function(r){sexCats.forEach(function(s){max=Math.max(max,Math.abs(Number(r.values[String(s.code)])||0))})});
  if(!max)max=1;
- var W=900,H=Math.max(460,rows.length*24+120),center=W/2,top=70,bottom=48,plotW=380,rowH=(H-top-bottom)/Math.max(1,rows.length);
+ var W=900,H=Math.max(500,rows.length*78+120),center=W/2,top=82,bottom=58,plotW=360,rowH=(H-top-bottom)/Math.max(1,rows.length);
  var colors=paletteDiscrete(palette,Math.max(2,sexCats.length));
- var fmt=function(v){return Number(v).toLocaleString("ca-ES",{maximumFractionDigits:2})};
+ var fmt=function(v){return Number(v).toLocaleString("ca-ES",{maximumFractionDigits:0})};
  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'">';
  svg+='<rect width="'+W+'" height="'+H+'" fill="#fff"/>';
  svg+='<text x="'+center+'" y="24" text-anchor="middle" font-size="15" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#0f172a">'+esc("Piràmide de població · "+builtObj.geoLabel+(builtObj.periodLabel?" · "+builtObj.periodLabel:""))+'</text>';
- sexCats.forEach(function(s,idx){
-  var side=idx===0?"left":"right",x=side==="left"?center-plotW/2:center+plotW/2;
-  svg+='<text x="'+x+'" y="48" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" fill="#475569">'+esc(String(s.label||s.code))+'</text>';
- });
+ svg+='<text x="'+(center-plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(sexCats[0].label||sexCats[0].code))+'</text>';
+ if(sexCats.length===2)svg+='<text x="'+(center+plotW/2)+'" y="52" text-anchor="middle" font-size="12" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#475569">'+esc(String(sexCats[1].label||sexCats[1].code))+'</text>';
  for(var t=0;t<=5;t++){
   var xL=center-plotW*t/5,xR=center+plotW*t/5;
   svg+='<line x1="'+xL+'" y1="'+top+'" x2="'+xL+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';
   if(t>0)svg+='<line x1="'+xR+'" y1="'+top+'" x2="'+xR+'" y2="'+(H-bottom)+'" stroke="#e2e8f0"/>';
-  svg+='<text x="'+xL+'" y="'+(H-20)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
-  svg+='<text x="'+xR+'" y="'+(H-20)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
+  if(t>0){
+   svg+='<text x="'+xL+'" y="'+(H-24)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
+   svg+='<text x="'+xR+'" y="'+(H-24)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#64748b">'+fmt(max*t/5)+'</text>';
+  }
  }
  rows.slice().reverse().forEach(function(r,i){
-  var y=top+i*rowH+2,h=Math.max(8,rowH-4);
-  sexCats.forEach(function(s,idx){
-   var v=Math.abs(Number(r.values[String(s.code)])||0),w=v/max*plotW;
-   // Primer sexe a l'esquerra; totes les altres categories a la dreta.
-   // En el cas habitual Homes/Dones, es manté la piràmide convencional.
-   if(idx===0)svg+='<rect x="'+(center-w)+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+colors[idx]+'"/>';
-   else{
-    var band=Math.max(1,sexCats.length-1),slot=(idx-1)/band;
-    var yy=y+slot*(h*0.78);
-    svg+='<rect x="'+center+'" y="'+yy+'" width="'+w+'" height="'+Math.max(4,h/band)+'" fill="'+colors[idx]+'"/>';
-   }
-  });
-  svg+='<text x="'+center+'" y="'+(y+h/2+3)+'" text-anchor="middle" font-size="9" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(r.label)+'</text>';
+  var y=top+i*rowH+8,h=Math.max(30,rowH-16);
+  // Cada grup d'edat és una barra independent i té separació vertical.
+  var male=Number(r.values[String(sexCats[0].code)])||0;
+  var mw=Math.abs(male)/max*plotW;
+  svg+='<rect x="'+(center-mw)+'" y="'+y+'" width="'+mw+'" height="'+h+'" fill="'+colors[0]+'"/>';
+  if(sexCats.length>1){
+   var female=Number(r.values[String(sexCats[1].code)])||0;
+   var fw=Math.abs(female)/max*plotW;
+   svg+='<rect x="'+center+'" y="'+y+'" width="'+fw+'" height="'+h+'" fill="'+colors[1]+'"/>';
+  }
+  // Si hi ha més de dues categories de sexe, les mostrem com a barres addicionals
+  // dins de la mateixa franja, però el cas habitual Homes/Dones queda convencional.
+  for(var si=2;si<sexCats.length;si++){
+   var v=Number(r.values[String(sexCats[si].code)])||0,w=Math.abs(v)/max*plotW;
+   var yy=y+si*(h/(sexCats.length+1));
+   svg+='<rect x="'+center+'" y="'+yy+'" width="'+w+'" height="'+Math.max(4,h/(sexCats.length+1)-2)+'" fill="'+colors[si]+'"/>';
+  }
+  svg+='<text x="'+center+'" y="'+(y+h/2+4)+'" text-anchor="middle" font-size="11" font-family="Arial, Helvetica, sans-serif" font-weight="600" fill="#334155">'+esc(r.label)+'</text>';
  });
- svg+='<line x1="'+center+'" y1="'+top+'" x2="'+center+'" y2="'+(H-bottom)+'" stroke="#64748b"/>';
- var lx=center-150,ly=H-42;
+ svg+='<line x1="'+center+'" y1="'+top+'" x2="'+center+'" y2="'+(H-bottom)+'" stroke="#64748b" stroke-width="1.2"/>';
+ var lx=center-150,ly=H-6;
  sexCats.forEach(function(s,i){
   var x=lx+i*150;
-  svg+='<rect x="'+x+'" y="'+(ly-8)+'" width="10" height="10" fill="'+colors[i]+'"/><text x="'+(x+14)+'" y="'+(ly+1)+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(s.label||s.code))+'</text>';
+  svg+='<rect x="'+x+'" y="'+(ly-10)+'" width="10" height="10" fill="'+colors[i]+'"/><text x="'+(x+14)+'" y="'+ly+'" font-size="10" font-family="Arial, Helvetica, sans-serif" fill="#334155">'+esc(String(s.label||s.code))+'</text>';
  });
  svg+='</svg>';el.innerHTML='<div class="viz-pyramid">'+svg+'</div>';
 }
