@@ -2036,6 +2036,17 @@ async function runQuery() {
   const token =
     ++state.requestToken;
 
+  state.viz = null;
+  const oldVizChart = $('vizChart');
+  if (oldVizChart) oldVizChart.innerHTML = '';
+  const oldVizControls = $('vizControls');
+  if (oldVizControls) oldVizControls.innerHTML = '';
+  const oldVizStatus = $('vizStatus');
+  if (oldVizStatus) oldVizStatus.textContent = '';
+  const oldVizLegend = $('vizCmapLegend');
+  if (oldVizLegend) oldVizLegend.remove();
+  setResultTab('data');
+
   setBusy(true);
 
   $('query').disabled =
@@ -2087,16 +2098,6 @@ async function runQuery() {
     ) {
       return;
     }
-
-    state.viz = null;
-    const oldVizChart = $('vizChart');
-    if (oldVizChart) oldVizChart.innerHTML = '';
-    const oldVizControls = $('vizControls');
-    if (oldVizControls) oldVizControls.innerHTML = '';
-    const oldVizStatus = $('vizStatus');
-    if (oldVizStatus) oldVizStatus.textContent = '';
-    const oldVizLegend = $('vizCmapLegend');
-    if (oldVizLegend) oldVizLegend.remove();
 
     state.lastData =
       ds;
@@ -3306,7 +3307,7 @@ async function renderVizPanel(){
    rows.forEach(function(r){
     var ratio=Math.max(0,Math.min(1,r.val/scaleMax));
     var px=Math.max(2,Math.round(220*ratio));
-    var col=r.isRef?refBarColor(palette):paletteFill(palette,ratio);
+    var col=paletteFill(palette,ratio);
     var unit=unitSymbol;
     var lab=String(r.label||r.id||"");
     if(lab.length>14)lab=lab.slice(0,13)+"…";
@@ -3327,7 +3328,7 @@ async function renderVizPanel(){
   rows.forEach(function(r,i){
    var ratio=Math.max(0,Math.min(1,Number(r.val)/scaleMax));
    var pct=100*ratio;
-   var col=r.isRef?refBarColor(palette):paletteFill(palette,ratio);
+   var col=paletteFill(palette,ratio);
    h+='<div class="viz-rank-row'+(r.isRef?" viz-rank-ref":"")+'">';
    h+='<div class="viz-rank-lab"><span class="viz-rank-pos">'+(i+1)+'.</span> '+esc(r.label||r.id)+'</div>';
    h+='<div class="viz-rank-barwrap"><div class="viz-rank-bar" style="width:'+pct.toFixed(1)+'%;background:'+col+'"></div></div>';
