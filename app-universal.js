@@ -6124,10 +6124,8 @@ function vizBuildPyramid(ds,opts){
   var code=String(s.code||"").toUpperCase(),lab=vizNorm(s.label);
   return code!=="TOTAL"&&code!=="TOT"&&code!=="T"&&lab!=="total"&&lab!=="totes"&&lab!=="ambdos sexes"&&lab!=="ambos sexos";
  });
+ var sexCodes={};sexCats.forEach(function(s){sexCodes[String(s.code)]=true});
 
- // La piràmide treballa amb quatre grups d'edat estàndard.
- // Si l'API ja els proporciona agrupats, es conserven; si proporciona
- // franges més detallades, s'agreguen a <30, 30–44, 45–54 i 55+.
  var ageGroups=[
   {code:"age_lt30",label:"Menys de 30 anys",values:{}},
   {code:"age_30_44",label:"30 a 44 anys",values:{}},
@@ -6136,14 +6134,13 @@ function vizBuildPyramid(ds,opts){
  ];
  sexCats.forEach(function(s){ageGroups.forEach(function(g){g.values[String(s.code)]=0})});
 
- function ageGroupIndex(cat){
-  var raw=String(cat.label||cat.code||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  var code=String(cat.code||"").toLowerCase();
+ function ageGroupIndex(cell){
+  var raw=String(cell&&cell.label||cell&&cell.code||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var code=String(cell&&cell.code||"").toLowerCase();
   if(/menys de 30|menos de 30|<\s*30|0\s*(?:-|a|–)\s*29/.test(raw)||/^0(?:-|_)?29$/.test(code))return 0;
   if(/30\s*(?:a|[-–])\s*44|30\s*[-–]\s*44/.test(raw)||/^30(?:-|_)?44$/.test(code))return 1;
   if(/45\s*(?:a|[-–])\s*54|45\s*[-–]\s*54/.test(raw)||/^45(?:-|_)?54$/.test(code))return 2;
   if(/55\s*(?:anys?|anos?)?\s*(?:i|y)\s*(?:mes|m[aá]s)|55\s*\+|55\s*o\s*mes/.test(raw)||/^55(?:-|_)?plus$/.test(code))return 3;
-  // Franges individuals o codis numèrics: les classifiquem pel límit inferior.
   var nums=raw.match(/\d+/g)||[];
   if(nums.length){
    var lo=Number(nums[0]);
@@ -6152,24 +6149,26 @@ function vizBuildPyramid(ds,opts){
   return -1;
  }
 
- function matches(r){
-  if(det.timeDim&&periodCode&&String(temporalCategoryCode(r[det.timeDim.id])||"")!==String(periodCode))return false;
-  if(String((r[geoDim.id]||{}).code||"")!==geoCode)return false;
-  if(!fixedDims.every(function(f){return String((r[f.id]||{}).code||"")===String(f.code)}))return false;
-  return true;
- }
-
- (vizCats(ageDim)||[]).forEach(function(a){
-  var gi=ageGroupIndex(a);
+ // Agreguem directament les files de dades. Això evita dependre de la
+ // correspondència exacta entre els codis de les categories i els objectes
+ // de la dimensió, que pot variar en JSON-stat.
+ (det.rows||[]).forEach(function(r){
+  if(det.timeDim&&periodCode){
+   var tc=temporalCategoryCode(r[det.timeDim.id]);
+   if(String(tc==null?"":tc)!==String(periodCode))return;
+  }
+  var gc=String((r[geoDim.id]||{}).code==null?"":(r[geoDim.id]||{}).code);
+  if(gc!==geoCode)return;
+  var sc=String((r[sexDim.id]||{}).code==null?"":(r[sexDim.id]||{}).code);
+  if(!sexCodes[sc])return;
+  if(!fixedDims.every(function(f){
+   var fc=(r[f.id]||{}).code;
+   return fc!=null&&String(fc)===String(f.code);
+  }))return;
+  var gi=ageGroupIndex(r[ageDim.id]);
   if(gi<0)return;
-  var g=ageGroups[gi];
-  (det.rows||[]).forEach(function(r){
-   if(!matches(r)||String((r[ageDim.id]||{}).code||"")!==String(a.code))return;
-   var sc=String((r[sexDim.id]||{}).code||"");
-   if(!Object.prototype.hasOwnProperty.call(g.values,sc))return;
-   var n=Number(r.value);
-   if(Number.isFinite(n))g.values[sc]+=n;
-  });
+  var n=Number(r.value);
+  if(Number.isFinite(n))ageGroups[gi].values[sc]+=n;
  });
 
  var rows=ageGroups.filter(function(g){
