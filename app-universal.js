@@ -6475,11 +6475,11 @@ async function renderVizPanel(){
   // Cinc tonalitats de la mateixa paleta, des d'una tonalitat clara (no blanca)
   // fins al color definit. Així el mínim del mapa sempre té color.
   var light={
-   blues:"#8FB9D8",
-   oranges:"#E8AD88",
-   greens:"#70CC9A",
-   reds:"#E88989",
-   purples:"#D59BD1"
+   blues:"#bec8d2",
+   oranges:"#f0c8a0",
+   greens:"#afcdbe",
+   reds:"#ffaaaa",
+   purples:"#ffd2ff"
   }[name]||"#A8C7DE";
   var defaultMiddle={
    blues:"#5B93C6",
@@ -6568,11 +6568,11 @@ async function renderVizPanel(){
  }
  function paletteEndpointDefaults(name){
   return {
-   blues:{start:"#8FB9D8",middle:"#5B93C6",end:"#276DB3"},
-   greens:{start:"#70CC9A",middle:"#38BE79",end:"#00B050"},
-   oranges:{start:"#E8AD88",middle:"#EA9C6F",end:"#EC8C56"},
-   reds:{start:"#E88989",middle:"#DE4660",end:"#D20000"},
-   purples:{start:"#D59BD1",middle:"#D682CF",end:"#D86DCD"}
+   blues:{start:"#bec8d2",middle:"#5B93C6",end:"#276DB3"},
+   greens:{start:"#afcdbe",middle:"#38BE79",end:"#00B050"},
+   oranges:{start:"#f0c8a0",middle:"#EA9C6F",end:"#EC8C56"},
+   reds:{start:"#ffaaaa",middle:"#DE4660",end:"#D20000"},
+   purples:{start:"#ffd2ff",middle:"#D682CF",end:"#D86DCD"}
   }[name]||{start:"#8FB9D8",middle:"#DCEAF5",end:"#276DB3"};
  }
  function validColor(v){return /^#[0-9a-fA-F]{6}$/.test(String(v||""));}
