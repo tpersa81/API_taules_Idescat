@@ -6481,7 +6481,18 @@ async function renderVizPanel(){
    reds:"#E88989",
    purples:"#D59BD1"
   }[name]||"#A8C7DE";
-  var a=hexToRgb(startColor||light),m=hexToRgb(middleColor||"#ffffff"),t=hexToRgb(endColor||target);
+  var defaultMiddle={
+   blues:"#5B93C6",
+   oranges:"#EA9C6F",
+   greens:"#38BE79",
+   reds:"#DE4660",
+   purples:"#D682CF"
+  }[name]||rgbHex(
+   (hexToRgb(startColor||light).r+hexToRgb(endColor||target).r)/2,
+   (hexToRgb(startColor||light).g+hexToRgb(endColor||target).g)/2,
+   (hexToRgb(startColor||light).b+hexToRgb(endColor||target).b)/2
+  );
+  var a=hexToRgb(startColor||light),m=hexToRgb(middleColor||defaultMiddle),t=hexToRgb(endColor||target);
   for(var i=0;i<5;i++){
    var f=i/4;
    if(f<=0.5){
@@ -6557,11 +6568,11 @@ async function renderVizPanel(){
  }
  function paletteEndpointDefaults(name){
   return {
-   blues:{start:"#8FB9D8",middle:"#DCEAF5",end:"#276DB3"},
-   greens:{start:"#70CC9A",middle:"#E0F2E8",end:"#00B050"},
-   oranges:{start:"#E8AD88",middle:"#F9E3D7",end:"#EC8C56"},
-   reds:{start:"#E88989",middle:"#F8DEDE",end:"#D20000"},
-   purples:{start:"#D59BD1",middle:"#F0DFF0",end:"#D86DCD"}
+   blues:{start:"#8FB9D8",middle:"#5B93C6",end:"#276DB3"},
+   greens:{start:"#70CC9A",middle:"#38BE79",end:"#00B050"},
+   oranges:{start:"#E8AD88",middle:"#EA9C6F",end:"#EC8C56"},
+   reds:{start:"#E88989",middle:"#DE4660",end:"#D20000"},
+   purples:{start:"#D59BD1",middle:"#D682CF",end:"#D86DCD"}
   }[name]||{start:"#8FB9D8",middle:"#DCEAF5",end:"#276DB3"};
  }
  function validColor(v){return /^#[0-9a-fA-F]{6}$/.test(String(v||""));}
