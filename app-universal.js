@@ -1538,27 +1538,32 @@ function setResultPageSize(size){
 
 function populationCategoryIsTotal(label,code){
  var text=(String(label||"")+" "+String(code||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- return /\b(total|tots?|ambdos|ambas|both|all)\b|homes?\s+i\s+dones?|male\s+and\s+female|both\s+sexes/.test(text);
+ return /\b(total|tots?|ambdos|ambas|both|all)\b|todas?\s+las\s+edades?|all\s+ages|homes?\s+i\s+dones?|male\s+and\s+female|both\s+sexes/.test(text);
 }
 function populationSexSide(label,code){
  if(populationCategoryIsTotal(label,code))return null;
  var text=(String(label||"")+" "+String(code||"")).toLocaleLowerCase("ca");
  if(/dona|dones|femen|female|women|woman|mujer|\bf\b|♀/.test(text))return"female";
- if(/home|hombre|mascul|male|men|man|\bm\b|♂/.test(text))return"male";
+ if(/home|hombre|varon|mascul|male|men|man|\bm\b|♂/.test(text))return"male";
  return null;
+}
+function populationSexAgeDims(ds){
+ var all=dims(ds),ageDim=all.find(function(d){var id=String(d.id||"").toLowerCase(),label=String(d.label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();return /^(age|edad|edat)$/.test(id)||/\b(edad|edat|age)\b/.test(label)}),
+     sexDim=all.find(function(d){var id=String(d.id||"").toLowerCase(),label=String(d.label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();return /^(sex|sexo|sexe)$/.test(id)||/\b(sexo|sexe|sexes?)\b/.test(label)});
+ return{age:ageDim||null,sex:sexDim||null,all:all};
 }
 function populationAgeRank(category){
  var text=String(category.label||"")+" "+String(category.code||"");
  var match=text.match(/\d+(?:[.,]\d+)?/);
  return match?Number(match[0].replace(",", ".")):null;
 }
-function populationPyramidPeak(ageCategories,sexCats,rows,periodDim,geoDim,selectedPeriod,selectedGeo){
+function populationPyramidPeak(ageCategories,sexCats,rows,ageDimId,sexDimId,periodDim,geoDim,selectedPeriod,selectedGeo){
  var sexSides=new Map(sexCats.map(function(c){return[c.code,populationSexSide(c.label,c.code)]})),
      ageCodes=new Set(ageCategories.map(function(c){return c.code})),values=new Map();
  rows.forEach(function(row){
   if(periodDim&&selectedPeriod!=null&&row[periodDim.id]&&row[periodDim.id].code!==selectedPeriod)return;
   if(geoDim&&selectedGeo!=null&&row[geoDim.id]&&row[geoDim.id].code!==selectedGeo)return;
-  var age=row.AGE&&row.AGE.code,side=sexSides.get(row.SEX&&row.SEX.code),value=row.value==null||row.value===""?NaN:Number(row.value);
+  var age=row[ageDimId]&&row[ageDimId].code,side=sexSides.get(row[sexDimId]&&row[sexDimId].code),value=row.value==null||row.value===""?NaN:Number(row.value);
   if(!ageCodes.has(age)||!side||!Number.isFinite(value))return;
   var pair=values.get(age)||{male:0,female:0};pair[side]+=value;values.set(age,pair);
  });
@@ -1571,13 +1576,16 @@ function populationPyramidPeak(ageCategories,sexCats,rows,periodDim,geoDim,selec
 function populationGeographyDimension(d){
  var id=String(d&&d.id||"").toUpperCase();
  var label=String(d&&d.label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- return id==="GEO"||/^GEO(?:_|$)/.test(id)||/geograf|territor|provinc|comarca|municip|country|region|area|localitat/.test(label);
+ return id==="GEO"||/^GEO(?:_|$)/.test(id)||/^(?:CCAA|PROV)$/.test(id)||/geograf|territor|provinc|comarca|municip|country|region|area|localitat|comunidad|autonom/.test(label);
 }
 function updatePopulationPyramidVisibility(ds){
  var button=$("tabPyramid"),panel=$("populationPyramid");
  if(!button||!panel)return false;
- var ids=ds&&Array.isArray(ds.id)?ds.id:[];
- var show=state.provider==="idescat"&&ids.indexOf("SEX")>=0&&ids.indexOf("AGE")>=0;
+ var supportedProvider=state.provider==="idescat"||state.provider==="ine",
+     populationDims=populationSexAgeDims(ds),
+     hasBothSexes=!!(populationDims.sex&&populationDims.sex.categories.some(function(c){return populationSexSide(c.label,c.code)==="male"})&&populationDims.sex.categories.some(function(c){return populationSexSide(c.label,c.code)==="female"})),
+     hasAgeGroups=!!(populationDims.age&&populationDims.age.categories.some(function(c){return!populationCategoryIsTotal(c.label,c.code)})),
+     show=supportedProvider&&hasBothSexes&&hasAgeGroups;
  button.hidden=!show;
  if(!show){
   panel.hidden=true;
@@ -1586,7 +1594,7 @@ function updatePopulationPyramidVisibility(ds){
  }
  return show;
 }
-function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,selectedPeriod,selectedGeo,sharedDomain){
+function populationPyramidSvg(ageCategories,sexCats,rows,ageDimId,sexDimId,periodDim,geoDim,selectedPeriod,selectedGeo,sharedDomain){
  var sexSides=new Map(sexCats.map(function(c){return[c.code,populationSexSide(c.label,c.code)]}));
  var ages=ageCategories.map(function(c){return{code:c.code,label:c.label,index:c.index,rank:populationAgeRank(c),male:0,female:0}});
  ages.sort(function(a,b){if(a.rank!=null&&b.rank!=null&&a.rank!==b.rank)return b.rank-a.rank;return Number(b.index||0)-Number(a.index||0)});
@@ -1594,7 +1602,7 @@ function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,select
  rows.forEach(function(row){
   if(periodDim&&selectedPeriod!=null&&row[periodDim.id]&&row[periodDim.id].code!==selectedPeriod)return;
   if(geoDim&&selectedGeo!=null&&row[geoDim.id]&&row[geoDim.id].code!==selectedGeo)return;
-  var age=ageByCode.get(row.AGE&&row.AGE.code),side=sexSides.get(row.SEX&&row.SEX.code);
+  var age=ageByCode.get(row[ageDimId]&&row[ageDimId].code),side=sexSides.get(row[sexDimId]&&row[sexDimId].code);
   var value=row.value==null||row.value===""?NaN:Number(row.value);
   if(age&&side&&Number.isFinite(value))age[side]+=value;
  });
@@ -1620,10 +1628,11 @@ function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,select
  return'<svg class="population-pyramid" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Piràmide de població per sexe i edat, en percentatge de la població total"><line x1="'+center+'" y1="'+(top-4)+'" x2="'+center+'" y2="'+plotBottom+'" class="pyramid-center"/>'+tickMarkup+bars+'<text x="'+(center-plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(male&&male.label||"Homes")+'</text><text x="'+(center+plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(female&&female.label||"Dones")+'</text></svg>';
 }
 function renderPopulationPyramid(ds,rows){
- var ageCats=jsonstatCats(ds,"AGE").filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}),
-     sexCats=jsonstatCats(ds,"SEX"),allDims=dims(ds),
-     periodDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&temporal(d)}),
-     geoDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&populationGeographyDimension(d)}),
+ var populationDims=populationSexAgeDims(ds),ageDim=populationDims.age,sexDim=populationDims.sex,allDims=populationDims.all,
+     ageCats=(ageDim?ageDim.categories:[]).filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}),
+     sexCats=sexDim?sexDim.categories:[],excludedDims=new Set([ageDim&&ageDim.id,sexDim&&sexDim.id].filter(Boolean)),
+     periodDim=allDims.find(function(d){return!excludedDims.has(d.id)&&temporal(d)}),
+     geoDim=allDims.find(function(d){return!excludedDims.has(d.id)&&(!periodDim||d.id!==periodDim.id)&&populationGeographyDimension(d)}),
      periodCats=periodDim?periodDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
      geoCats=geoDim?geoDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
      box=$("populationPyramid");
@@ -1661,7 +1670,7 @@ function renderPopulationPyramid(ds,rows){
  }
  var sharedPeak=0;
  if(count>1)panelSelections.forEach(function(selection){
-  if(selection)sharedPeak=Math.max(sharedPeak,populationPyramidPeak(ageCats,sexCats,rows,periodDim,geoDim,selection.period,selection.geo));
+  if(selection)sharedPeak=Math.max(sharedPeak,populationPyramidPeak(ageCats,sexCats,rows,ageDim.id,sexDim.id,periodDim,geoDim,selection.period,selection.geo));
  });
  var sharedDomain=count>1&&sharedPeak>0?Math.max(1,Math.ceil(sharedPeak*2)/2):null;
  for(var i=0;i<count;i++){
@@ -1678,7 +1687,7 @@ function renderPopulationPyramid(ds,rows){
    selections.push('<label class="pyramid-period-slider" for="pyramidPeriod'+i+'">Període <span class="pyramid-period-value">'+esc(periodLabel)+'</span><input id="pyramidPeriod'+i+'" type="range" min="0" max="'+(orderedPeriods.length-1)+'" step="1" value="'+periodIndex+'" data-pyramid-period></label>');
   }else if(periodCats.length>1)selections.push('<label for="pyramidPeriod'+i+'">Període<select id="pyramidPeriod'+i+'" data-pyramid-period>'+periodOpts.replace('value="'+esc(period)+'"','value="'+esc(period)+'" selected')+'</select></label>');
   if(geoCats.length>1)selections.push('<label for="pyramidGeo'+i+'">Territori<select id="pyramidGeo'+i+'" data-pyramid-geo>'+geoOpts.replace('value="'+esc(geo)+'"','value="'+esc(geo)+'" selected')+'</select></label>');
-  var chart=populationPyramidSvg(ageCats,sexCats,rows,periodDim,geoDim,period,geo,sharedDomain),
+  var chart=populationPyramidSvg(ageCats,sexCats,rows,ageDim.id,sexDim.id,periodDim,geoDim,period,geo,sharedDomain),
       label=[geoLabel,periodLabel].filter(Boolean).join(". ");
   panelsMarkup.push('<section class="pyramid-panel" data-period-code="'+esc(period||"")+'" data-period-label="'+esc(periodLabel)+'" data-geo-code="'+esc(geo||"")+'" data-geo-label="'+esc(geoLabel)+'"><div class="pyramid-panel-title">'+esc(label)+'</div><div class="pyramid-panel-controls">'+selections.join("")+'</div>'+(chart?chart:'<div class="empty">No hi ha valors per a aquesta combinació.</div>')+'</section>');
  }
@@ -1689,9 +1698,12 @@ function renderPopulationPyramid(ds,rows){
 function bindPopulationPyramidControls(ds,rows,periods){
  var count=$("pyramidCount");
  if(count)count.onchange=function(){renderPopulationPyramid(ds,rows)};
- var ageCats=jsonstatCats(ds,"AGE").filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}),sexCats=jsonstatCats(ds,"SEX"),allDims=dims(ds),
-     periodDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&temporal(d)}),
-     geoDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&populationGeographyDimension(d)});
+ var populationDims=populationSexAgeDims(ds),ageDim=populationDims.age,sexDim=populationDims.sex,
+     ageCats=(ageDim?ageDim.categories:[]).filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}),
+     sexCats=sexDim?sexDim.categories:[],excludedDims=new Set([ageDim&&ageDim.id,sexDim&&sexDim.id].filter(Boolean)),
+     allDims=populationDims.all,
+     periodDim=allDims.find(function(d){return!excludedDims.has(d.id)&&temporal(d)}),
+     geoDim=allDims.find(function(d){return!excludedDims.has(d.id)&&(!periodDim||d.id!==periodDim.id)&&populationGeographyDimension(d)});
  [].slice.call($("populationPyramid").querySelectorAll(".pyramid-panel select")).forEach(function(control){control.onchange=function(){renderPopulationPyramid(ds,rows)}});
  [].slice.call($("populationPyramid").querySelectorAll(".pyramid-panel input[type=range]")).forEach(function(control){
   control.oninput=function(){
@@ -1702,7 +1714,7 @@ function bindPopulationPyramidControls(ds,rows,periods){
    panel.dataset.periodCode=period.code;panel.dataset.periodLabel=period.label;
    var title=[geoLabel,period.label].filter(Boolean).join(". "),titleNode=panel.querySelector(".pyramid-panel-title");
    if(titleNode)titleNode.textContent=title;
-   var chart=populationPyramidSvg(ageCats,sexCats,rows,periodDim,geoDim,period.code,geoCode),current=panel.querySelector("svg.population-pyramid"),empty=panel.querySelector(".empty");
+   var chart=populationPyramidSvg(ageCats,sexCats,rows,ageDim.id,sexDim.id,periodDim,geoDim,period.code,geoCode),current=panel.querySelector("svg.population-pyramid"),empty=panel.querySelector(".empty");
    if(chart){var wrapper=document.createElement("div");wrapper.innerHTML=chart;var next=wrapper.firstChild;if(current)current.replaceWith(next);else if(empty)empty.replaceWith(next)}
    else if(current){var message=document.createElement("div");message.className="empty";message.textContent="No hi ha valors per a aquesta combinació.";current.replaceWith(message)}
   };
@@ -1764,7 +1776,7 @@ function downloadPopulationPyramidImage(){
      statisticName=statistic?String(statistic.label||""):"",
      statPrefix=statistic?String(statistic.value)+" · ":"";
  if(statPrefix&&statisticName.indexOf(statPrefix)===0)statisticName=statisticName.slice(statPrefix.length);
- var sourceLine="Font: Idescat"+(statisticName?". "+statisticName:".");
+ var sourceLine="Font: "+(provider()&&provider().label||"Idescat")+(statisticName?". "+statisticName:".");
  var views=sources.map(function(source){return source&&source.viewBox.baseVal}),
      chartHeight=Math.max.apply(null,views.filter(Boolean).map(function(view){return view.height}))*scale,
      titleHeight=Math.max(56,titleLines.length*17+22),rowBlock=chartHeight+38,footerHeight=28,
