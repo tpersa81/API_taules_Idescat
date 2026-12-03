@@ -1566,35 +1566,11 @@ function updatePopulationPyramidVisibility(ds){
  }
  return show;
 }
-function renderPopulationPyramid(ds,rows){
- var ageCats=jsonstatCats(ds,"AGE"),sexCats=jsonstatCats(ds,"SEX");
+function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,selectedPeriod,selectedGeo){
  var sexSides=new Map(sexCats.map(function(c){return[c.code,populationSexSide(c.label,c.code)]}));
- var ages=ageCats.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}).map(function(c){return{code:c.code,label:c.label,index:c.index,rank:populationAgeRank(c),male:0,female:0}});
- ages.sort(function(a,b){
-  if(a.rank!=null&&b.rank!=null&&a.rank!==b.rank)return b.rank-a.rank;
-  return Number(b.index||0)-Number(a.index||0);
- });
+ var ages=ageCategories.map(function(c){return{code:c.code,label:c.label,index:c.index,rank:populationAgeRank(c),male:0,female:0}});
+ ages.sort(function(a,b){if(a.rank!=null&&b.rank!=null&&a.rank!==b.rank)return b.rank-a.rank;return Number(b.index||0)-Number(a.index||0)});
  var ageByCode=new Map(ages.map(function(c){return[c.code,c]}));
- var allDims=dims(ds),periodDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&temporal(d)}),
-     geoDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&populationGeographyDimension(d)}),
-     periodCats=periodDim?periodDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
-     geoCats=geoDim?geoDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
-     box=$("populationPyramid"),
-     oldPeriod=box.querySelector("#pyramidPeriod")&&box.querySelector("#pyramidPeriod").value,
-     oldGeo=box.querySelector("#pyramidGeo")&&box.querySelector("#pyramidGeo").value;
- var orderedPeriods=periodDim?sortedCats(periodCats,periodDim):[];
- var selectedPeriod=periodCats.some(function(c){return c.code===oldPeriod})?oldPeriod:(orderedPeriods[0]&&orderedPeriods[0].code);
- var selectedGeo=geoCats.some(function(c){return c.code===oldGeo})?oldGeo:(geoCats[0]&&geoCats[0].code);
- var selectedGeoCategory=geoCats.find(function(c){return c.code===selectedGeo}),selectedGeoOption=$("geo")&&$("geo").selectedOptions[0];
- box.dataset.pyramidPeriodLabel=periodCats.find(function(c){return c.code===selectedPeriod})?.label||"";
- box.dataset.pyramidGeoLabel=selectedGeoCategory?selectedGeoCategory.label:(selectedGeoOption?selectedGeoOption.textContent.trim().replace(/^[^·]+·\s*/,""): "");
- var controls=[];
- if(periodCats.length>1){
-  controls.push('<label for="pyramidPeriod">Període<select id="pyramidPeriod">'+periodCats.map(function(c){return'<option value="'+esc(c.code)+'"'+(c.code===selectedPeriod?' selected':'')+'>'+esc(c.label)+'</option>'}).join("")+'</select></label>');
- }
- if(geoCats.length>1){
-  controls.push('<label for="pyramidGeo">Territori<select id="pyramidGeo">'+geoCats.map(function(c){return'<option value="'+esc(c.code)+'"'+(c.code===selectedGeo?' selected':'')+'>'+esc(c.label)+'</option>'}).join("")+'</select></label>');
- }
  rows.forEach(function(row){
   if(periodDim&&selectedPeriod!=null&&row[periodDim.id]&&row[periodDim.id].code!==selectedPeriod)return;
   if(geoDim&&selectedGeo!=null&&row[geoDim.id]&&row[geoDim.id].code!==selectedGeo)return;
@@ -1602,44 +1578,126 @@ function renderPopulationPyramid(ds,rows){
   var value=row.value==null||row.value===""?NaN:Number(row.value);
   if(age&&side&&Number.isFinite(value))age[side]+=value;
  });
- var usable=ages;
- var controlsMarkup=controls.length?'<div class="pyramid-controls">'+controls.join("")+'</div>':"";
- if(!usable.length){box.innerHTML=controlsMarkup+'<div class="empty">No hi ha valors d’edat i sexe per representar.</div>';bindPopulationPyramidControls(ds,rows);return}
+ var total=ages.reduce(function(s,x){return s+x.male+x.female},0);
+ if(!(total>0))return"";
+ ages.forEach(function(x){x.malePct=x.male/total*100;x.femalePct=x.female/total*100});
  var male=sexCats.find(function(c){return sexSides.get(c.code)==="male"});
  var female=sexCats.find(function(c){return sexSides.get(c.code)==="female"});
- var total=usable.reduce(function(s,x){return s+x.male+x.female},0);
- if(!(total>0)){box.innerHTML=controlsMarkup+'<div class="empty">No hi ha valors positius per representar.</div>';bindPopulationPyramidControls(ds,rows);return}
- usable.forEach(function(x){x.malePct=x.male/total*100;x.femalePct=x.female/total*100});
- var peak=Math.max.apply(null,usable.reduce(function(a,x){a.push(x.malePct,x.femalePct);return a},[]));
- var domain=Math.max(1,Math.ceil(peak*2)/2),width=960,center=480,plotWidth=360,top=34,maxHeight=620;
- var rowHeight=Math.min(25,(maxHeight-top-50)/usable.length),barHeight=Math.min(18,rowHeight*.72),plotBottom=top+usable.length*rowHeight,height=plotBottom+50;
- var showAgeLabels=usable.length<=40;
+ var peak=Math.max.apply(null,ages.reduce(function(a,x){a.push(x.malePct,x.femalePct);return a},[]));
+ var domain=Math.max(1,Math.ceil(peak*2)/2),width=960,center=480,plotWidth=360,top=34,maxHeight=640;
+ var rowHeight=(maxHeight-top-50)/Math.max(1,ages.length),barHeight=rowHeight,plotBottom=top+ages.length*rowHeight,height=maxHeight;
+ var showAgeLabels=ages.length<=40;
  var ticks=[0,domain/2,domain],tickMarkup=ticks.map(function(t){
   var dx=t/domain*plotWidth,lx=center-dx,rx=center+dx,y1=top-4,y2=plotBottom;
   var lines='<line x1="'+lx+'" y1="'+y1+'" x2="'+lx+'" y2="'+y2+'" class="pyramid-grid"/><line x1="'+rx+'" y1="'+y1+'" x2="'+rx+'" y2="'+y2+'" class="pyramid-grid"/>';
   if(t===0)return lines+'<text x="'+center+'" y="'+(plotBottom+14)+'" class="pyramid-tick" text-anchor="middle">0%</text>';
   return lines+'<text x="'+lx+'" y="'+(plotBottom+14)+'" class="pyramid-tick" text-anchor="middle">'+fmt(t,1)+'%</text><text x="'+rx+'" y="'+(plotBottom+14)+'" class="pyramid-tick" text-anchor="middle">'+fmt(t,1)+'%</text>';
  }).join("");
- var bars=usable.map(function(x,i){
-  var y=top+i*rowHeight+(rowHeight-barHeight)/2,lw=x.malePct/domain*plotWidth,rw=x.femalePct/domain*plotWidth;
-  return'<g><title>'+esc(x.label)+' · '+esc(male&&male.label||"Homes")+': '+fmt(x.malePct,2)+'% · '+esc(female&&female.label||"Dones")+': '+fmt(x.femalePct,2)+'%</title><rect x="'+(center-lw)+'" y="'+y+'" width="'+lw+'" height="'+barHeight+'" class="pyramid-male"/><rect x="'+center+'" y="'+y+'" width="'+rw+'" height="'+barHeight+'" class="pyramid-female"/>'+(showAgeLabels?'<text x="'+center+'" y="'+(y+barHeight-3)+'" class="pyramid-age" text-anchor="middle">'+esc(x.label)+'</text>':"")+'</g>';
+ var bars=ages.map(function(x,i){
+  var y=top+i*rowHeight,lw=x.malePct/domain*plotWidth,rw=x.femalePct/domain*plotWidth;
+  return'<g><title>'+esc(x.label)+' · '+esc(male&&male.label||"Homes")+': '+fmt(x.malePct,2)+'% · '+esc(female&&female.label||"Dones")+': '+fmt(x.femalePct,2)+'%</title><rect x="'+(center-lw)+'" y="'+y+'" width="'+lw+'" height="'+barHeight+'" class="pyramid-male"/><rect x="'+center+'" y="'+y+'" width="'+rw+'" height="'+barHeight+'" class="pyramid-female"/>'+(showAgeLabels?'<text x="'+center+'" y="'+(y+rowHeight/2)+'" class="pyramid-age" text-anchor="middle" dominant-baseline="middle">'+esc(x.label)+'</text>':"")+'</g>';
  }).join("");
- box.innerHTML=controlsMarkup+'<div class="pyramid-heading"><div class="pyramid-title-row"><strong>Piràmide de població</strong><button type="button" class="secondary pyramid-download" id="pyramidDownload">Desa la imatge</button></div><span>Percentatge sobre la població total; els homes a l’esquerra i les dones a la dreta.</span>'+(showAgeLabels?"":'<span>Les etiquetes d’edat estan amagades per mantenir el gràfic compacte; passa el cursor per consultar cada grup.</span>')+'</div><div class="pyramid-scroll"><svg class="population-pyramid" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Piràmide de població per sexe i edat, en percentatge de la població total"><line x1="'+center+'" y1="'+(top-4)+'" x2="'+center+'" y2="'+plotBottom+'" class="pyramid-center"/>'+tickMarkup+bars+'<text x="'+(center-plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(male&&male.label||"Homes")+'</text><text x="'+(center+plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(female&&female.label||"Dones")+'</text></svg></div>';
+ return'<svg class="population-pyramid" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Piràmide de població per sexe i edat, en percentatge de la població total"><line x1="'+center+'" y1="'+(top-4)+'" x2="'+center+'" y2="'+plotBottom+'" class="pyramid-center"/>'+tickMarkup+bars+'<text x="'+(center-plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(male&&male.label||"Homes")+'</text><text x="'+(center+plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(female&&female.label||"Dones")+'</text></svg>';
+}
+function renderPopulationPyramid(ds,rows){
+ var ageCats=jsonstatCats(ds,"AGE").filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}),
+     sexCats=jsonstatCats(ds,"SEX"),allDims=dims(ds),
+     periodDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&temporal(d)}),
+     geoDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&populationGeographyDimension(d)}),
+     periodCats=periodDim?periodDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
+     geoCats=geoDim?geoDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
+     box=$("populationPyramid");
+ var oldCount=Number(box.querySelector("#pyramidCount")&&box.querySelector("#pyramidCount").value)||1,
+     count=oldCount===2||oldCount===4?oldCount:1,
+     format=box.querySelector("#pyramidExportFormat")&&box.querySelector("#pyramidExportFormat").value||"svg",
+     oldPanels=[].slice.call(box.querySelectorAll(".pyramid-panel")).map(function(panel){
+      return{
+       period:panel.querySelector("[data-pyramid-period]")?.value||panel.dataset.periodCode||"",
+       geo:panel.querySelector("[data-pyramid-geo]")?.value||panel.dataset.geoCode||""
+      };
+     }),
+     orderedPeriods=periodDim?sortedCats(periodCats,periodDim):[],
+     defaultPeriod=orderedPeriods[0]&&orderedPeriods[0].code,
+     defaultGeo=geoCats[0]&&geoCats[0].code,
+     periodCount=Math.max(1,periodCats.length),geoCount=Math.max(1,geoCats.length),
+     combinationCount=periodCount*geoCount,
+     rootGeoOption=$("geo")&&$("geo").selectedOptions[0],
+     rootGeoLabel=rootGeoOption?rootGeoOption.textContent.trim().replace(/^[^·]+·\s*/,""):"",
+     periodOpts=periodCats.map(function(c){return'<option value="'+esc(c.code)+'">'+esc(c.label)+'</option>'}).join(""),
+     geoOpts=geoCats.map(function(c){return'<option value="'+esc(c.code)+'">'+esc(c.label)+'</option>'}).join(""),
+     panelsMarkup=[];
+ for(var i=0;i<count;i++){
+  if(i>=combinationCount){
+   panelsMarkup.push('<section class="pyramid-panel pyramid-panel-empty" aria-hidden="true"></section>');
+   continue;
+  }
+  var saved=oldPanels[i]||{},
+      period=periodCats.some(function(c){return c.code===saved.period})?saved.period:(orderedPeriods[Math.floor(i/geoCount)%periodCount]||{}).code||defaultPeriod,
+      geo=geoCats.some(function(c){return c.code===saved.geo})?saved.geo:(geoCats[i%geoCount]||{}).code||defaultGeo,
+      periodCat=periodCats.find(function(c){return c.code===period}),
+      geoCat=geoCats.find(function(c){return c.code===geo}),
+      periodLabel=periodCat&&periodCat.label||"",
+      geoLabel=geoCat&&geoCat.label||rootGeoLabel,
+      selections=[];
+  if(periodCats.length>1)selections.push('<label for="pyramidPeriod'+i+'">Període<select id="pyramidPeriod'+i+'" data-pyramid-period>'+periodOpts.replace('value="'+esc(period)+'"','value="'+esc(period)+'" selected')+'</select></label>');
+  if(geoCats.length>1)selections.push('<label for="pyramidGeo'+i+'">Territori<select id="pyramidGeo'+i+'" data-pyramid-geo>'+geoOpts.replace('value="'+esc(geo)+'"','value="'+esc(geo)+'" selected')+'</select></label>');
+  var chart=populationPyramidSvg(ageCats,sexCats,rows,periodDim,geoDim,period,geo),
+      label=[geoLabel,periodLabel].filter(Boolean).join(". ");
+  panelsMarkup.push('<section class="pyramid-panel" data-period-code="'+esc(period||"")+'" data-period-label="'+esc(periodLabel)+'" data-geo-code="'+esc(geo||"")+'" data-geo-label="'+esc(geoLabel)+'"><div class="pyramid-panel-title">'+esc(label)+'</div><div class="pyramid-panel-controls">'+selections.join("")+'</div>'+(chart?chart:'<div class="empty">No hi ha valors per a aquesta combinació.</div>')+'</section>');
+ }
+ var showAgeLabels=ageCats.length<=40;
+ box.innerHTML='<div class="pyramid-heading"><div class="pyramid-title-row"><strong>Piràmide de població</strong><label class="pyramid-count">Nombre de piràmides<select id="pyramidCount"><option value="1"'+(count===1?' selected':'')+'>1</option><option value="2"'+(count===2?' selected':'')+'>2</option><option value="4"'+(count===4?' selected':'')+'>4</option></select></label><button type="button" class="secondary pyramid-download" id="pyramidDownload">Desa la imatge</button><label class="pyramid-format">Format<select id="pyramidExportFormat"><option value="svg"'+(format==="svg"?' selected':'')+'>.svg</option><option value="png"'+(format==="png"?' selected':'')+'>.png</option><option value="jpg"'+(format==="jpg"?' selected':'')+'>.jpg</option></select></label></div><span>Percentatge sobre la població total; els homes a l’esquerra i les dones a la dreta.</span>'+(showAgeLabels?"":'<span>Les etiquetes d’edat estan amagades per mantenir el gràfic compacte; passa el cursor per consultar cada grup.</span>')+'</div><div class="pyramid-comparison" data-count="'+count+'">'+panelsMarkup.join("")+'</div>';
  bindPopulationPyramidControls(ds,rows);
 }
 function bindPopulationPyramidControls(ds,rows){
- ["pyramidPeriod","pyramidGeo"].forEach(function(id){
-  var control=$(id);
-  if(control)control.onchange=function(){renderPopulationPyramid(ds,rows)};
- });
+ var count=$("pyramidCount");
+ if(count)count.onchange=function(){renderPopulationPyramid(ds,rows)};
+ [].slice.call($("populationPyramid").querySelectorAll(".pyramid-panel select")).forEach(function(control){control.onchange=function(){renderPopulationPyramid(ds,rows)}});
  var download=$("pyramidDownload");
  if(download)download.onclick=downloadPopulationPyramidImage;
 }
+function downloadChartImage(svg,baseName,format){
+ if(!svg)return;
+ format=String(format||"svg").toLowerCase();
+ if(["svg","png","jpg"].indexOf(format)<0)format="svg";
+ var name=String(baseName||"grafica").replace(/\.(?:svg|png|jpe?g)$/i,""),
+     mime=format==="svg"?"image/svg+xml;charset=utf-8":(format==="jpg"?"image/jpeg":"image/png");
+ svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
+ if(format==="svg"){
+  var svgBlob=new Blob([new XMLSerializer().serializeToString(svg)],{type:mime});
+  downloadBlob(svgBlob,name+".svg");
+  return;
+ }
+ var view=svg.viewBox&&svg.viewBox.baseVal,width=view&&view.width||Number(svg.getAttribute("width"))||900,
+     height=view&&view.height||Number(svg.getAttribute("height"))||520,scale=2,
+     vectorBlob=new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml;charset=utf-8"}),
+     vectorUrl=URL.createObjectURL(vectorBlob),image=new Image();
+ image.onload=function(){
+  var canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+  canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  URL.revokeObjectURL(vectorUrl);
+  canvas.toBlob(function(blob){
+   if(!blob){status("No s’ha pogut generar la imatge.","error");return}
+   downloadBlob(blob,name+"."+format);
+  },mime,format==="jpg"?0.95:undefined);
+ };
+ image.onerror=function(){URL.revokeObjectURL(vectorUrl);status("No s’ha pogut generar la imatge.","error")};
+ image.src=vectorUrl;
+}
+function downloadBlob(blob,filename){
+ var url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+ setTimeout(function(){URL.revokeObjectURL(url)},2000);
+}
 function downloadPopulationPyramidImage(){
- var source=$("populationPyramid").querySelector("svg");
- if(!source)return;
- var box=$("populationPyramid"),view=source.viewBox.baseVal,svg=source.cloneNode(true),tableTitle=vizTableTitle(),titleLines=[],
-     titleMaxWidth=Math.max(100,view.width*.95-24),titleCanvas=document.createElement("canvas"),titleCtx=null;
+ var box=$("populationPyramid"),panels=[].slice.call(box.querySelectorAll(".pyramid-panel")),
+     sources=panels.map(function(panel){return panel.querySelector("svg.population-pyramid")}),
+     validSources=sources.filter(Boolean);
+ if(!validSources.length)return;
+ var exportWidth=760,cols=panels.length>=4?2:Math.max(1,panels.length),
+     chartWidth=(exportWidth-20*(cols+1))/cols,scale=chartWidth/960,
+     tableTitle=vizTableTitle(),titleLines=[],titleMaxWidth=exportWidth*.95-24,titleCanvas=document.createElement("canvas"),titleCtx=null;
  try{titleCtx=titleCanvas.getContext("2d");if(titleCtx)titleCtx.font="600 13px Arial"}catch(e){}
  var words=String(tableTitle||"").split(/\s+/),line="";
  words.forEach(function(word){
@@ -1648,41 +1706,45 @@ function downloadPopulationPyramidImage(){
   if(line&&textWidth>titleMaxWidth){titleLines.push(line);line=word}else line=candidate;
  });
  if(line)titleLines.push(line);
- var territory=box.dataset.pyramidGeoLabel||"",period=box.dataset.pyramidPeriodLabel||"",
-     selectionLine=[territory,period].filter(Boolean).join(". "),
-     statistic=state.stats.find(function(x){return String(x.value)===String(state.selected.stat)}),
+ var statistic=state.stats.find(function(x){return String(x.value)===String(state.selected.stat)}),
      statisticName=statistic?String(statistic.label||""):"",
      statPrefix=statistic?String(statistic.value)+" · ":"";
  if(statPrefix&&statisticName.indexOf(statPrefix)===0)statisticName=statisticName.slice(statPrefix.length);
  var sourceLine="Font: Idescat"+(statisticName?". "+statisticName:".");
- var headerHeight=Math.max(56,titleLines.length*17+39),footerHeight=28,
-     exportHeight=view.height+headerHeight+footerHeight;
- svg.setAttribute("viewBox","0 0 "+view.width+" "+exportHeight);
- svg.setAttribute("width",String(view.width));
+ var views=sources.map(function(source){return source&&source.viewBox.baseVal}),
+     chartHeight=Math.max.apply(null,views.filter(Boolean).map(function(view){return view.height}))*scale,
+     titleHeight=Math.max(56,titleLines.length*17+22),rowBlock=chartHeight+38,footerHeight=28,
+     exportHeight=titleHeight+20+Math.ceil(panels.length/cols)*rowBlock+footerHeight;
+ var svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 "+exportWidth+" "+exportHeight);
+ svg.setAttribute("width",String(exportWidth));
  svg.setAttribute("height",String(exportHeight));
  var style=document.createElementNS("http://www.w3.org/2000/svg","style");
  style.textContent=".pyramid-male{fill:#4b83b5}.pyramid-female{fill:#d87583}.pyramid-age{font:11px Segoe UI,Arial,sans-serif;fill:#25313b;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}.pyramid-axis{font:600 12px Segoe UI,Arial,sans-serif;fill:#45515c}.pyramid-tick{font:10px Segoe UI,Arial,sans-serif;fill:#68737e}.pyramid-grid{stroke:#dbe1e6;stroke-width:1}.pyramid-center{stroke:#8995a0;stroke-width:1}";
- svg.insertBefore(style,svg.firstChild);
- var chartGroup=document.createElementNS("http://www.w3.org/2000/svg","g");
- chartGroup.setAttribute("transform","translate(0 "+headerHeight+")");
- [].slice.call(svg.childNodes).forEach(function(node){if(node!==style)chartGroup.appendChild(node)});
  var background=document.createElementNS("http://www.w3.org/2000/svg","rect");
- background.setAttribute("width",String(view.width));background.setAttribute("height",String(exportHeight));background.setAttribute("fill","#fff");
- svg.insertBefore(background,style);
- svg.appendChild(chartGroup);
+ background.setAttribute("width",String(exportWidth));background.setAttribute("height",String(exportHeight));background.setAttribute("fill","#fff");
+ svg.appendChild(background);svg.appendChild(style);
  function addExportText(text,x,y,size,weight,color){
   var node=document.createElementNS("http://www.w3.org/2000/svg","text");
   node.setAttribute("x",String(x));node.setAttribute("y",String(y));node.setAttribute("font-family","Arial, Helvetica, sans-serif");
   node.setAttribute("font-size",String(size));node.setAttribute("font-weight",String(weight));node.setAttribute("fill",color);node.textContent=String(text||"");svg.appendChild(node);
  }
  titleLines.forEach(function(text,index){addExportText(text,12,18+index*17,13,600,"#0f172a")});
- if(selectionLine)addExportText(selectionLine,12,titleLines.length*17+31,11,400,"#334155");
- addExportText(sourceLine,12,headerHeight+view.height+17,10,400,"#475569");
+ panels.forEach(function(panel,index){
+  var source=sources[index];
+  if(!source)return;
+  var x=20+(index%cols)*(chartWidth+20),y=titleHeight+20+Math.floor(index/cols)*rowBlock,
+      panelLabel=[panel&&panel.dataset.geoLabel,panel&&panel.dataset.periodLabel].filter(Boolean).join(". ")||("Piràmide "+(index+1)),
+      panelTitle=document.createElementNS("http://www.w3.org/2000/svg","text"),clone=source.cloneNode(true);
+  panelTitle.setAttribute("x",String(x+10));panelTitle.setAttribute("y",String(y+15));panelTitle.setAttribute("font-family","Arial, Helvetica, sans-serif");
+  panelTitle.setAttribute("font-size","12");panelTitle.setAttribute("font-weight","600");panelTitle.setAttribute("fill","#334155");panelTitle.textContent=panelLabel;svg.appendChild(panelTitle);
+  clone.removeAttribute("class");clone.setAttribute("x",String(x));clone.setAttribute("y",String(y+20));
+  clone.setAttribute("width",String(chartWidth));clone.setAttribute("height",String(views[index].height*scale));clone.setAttribute("preserveAspectRatio","xMidYMid meet");
+  svg.appendChild(clone);
+ });
+ addExportText(sourceLine,12,exportHeight-8,10,400,"#475569");
  svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
- var imageBlob=new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml;charset=utf-8"});
- var imageUrl=URL.createObjectURL(imageBlob),link=document.createElement("a");
- link.href=imageUrl;link.download="piramide-de-poblacio.svg";document.body.appendChild(link);link.click();link.remove();
- setTimeout(function(){URL.revokeObjectURL(imageUrl)},2000);
+ downloadChartImage(svg,"piramide-de-poblacio",$("pyramidExportFormat")&&$("pyramidExportFormat").value);
 }
 
 var EXCEL_MAX_ROWS=1048576;
@@ -6877,6 +6939,7 @@ async function renderVizPanel(){
    '</select></label>' +
    (mapScale==="intervals"?'<label>Intervals del mapa<input id="vizIntervals" type="number" min="2" max="'+String(maxIntervals)+'" step="1" value="'+String(currentIntervals)+'"></label>':''):'')+
    (type==="cmap"?'<label>Color inicial<input id="vizMapStartColor" type="color" value="'+esc(mapStartColor)+'" title="Color mínim de l’escala"></label><label>Color intermedi<input id="vizMapMiddleColor" type="color" value="'+esc(mapMiddleColor)+'" title="Color intermedi de l’escala"></label><label>Color final<input id="vizMapEndColor" type="color" value="'+esc(mapEndColor)+'" title="Color màxim de l’escala"></label>':'')+
+   '<label class="image-format-select">Format<select id="vizExportFormat"><option value="svg">.svg</option><option value="png">.png</option><option value="jpg">.jpg</option></select></label>'+
    '<button type="button" id="vizExport" class="secondary" style="width:9rem;height:38px;box-sizing:border-box">Desa imatge</button>';
  }
 
@@ -6907,17 +6970,7 @@ async function renderVizPanel(){
    }
   }
   function downloadSvg(svg,filename){
-   svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
-   var ser=new XMLSerializer().serializeToString(svg);
-   var blob=new Blob([ser],{type:"image/svg+xml;charset=utf-8"});
-   var url=URL.createObjectURL(blob);
-   var a=document.createElement("a");
-   a.href=url;
-   a.download=filename;
-   document.body.appendChild(a);
-   a.click();
-   a.remove();
-   setTimeout(function(){URL.revokeObjectURL(url)},2000);
+   downloadChartImage(svg,filename,$("vizExportFormat")&&$("vizExportFormat").value);
   }
 
   function addText(svg,x,y,text,size,weight,fill){
