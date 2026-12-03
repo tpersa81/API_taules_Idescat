@@ -51,9 +51,12 @@
 .pyramid-legend span{display:inline-flex;align-items:center;gap:6px}
 .pyramid-legend i{display:inline-block;width:13px;height:13px;border-radius:2px}
 .pyramid-scroll{overflow:auto;border:1px solid #e1e6eb;border-radius:5px;background:#fff}
-.population-pyramid{display:block;width:100%;min-width:660px;height:auto;max-height:620px}
+.population-pyramid{display:block;width:100%;min-width:660px;height:auto}
 .pyramid-title-row{display:flex;align-items:center;gap:12px}
 .pyramid-download{margin-left:auto}
+.pyramid-format{display:flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.pyramid-format select{min-height:34px;padding:5px 8px}
+.image-format-select{min-width:6rem}
 .pyramid-male{fill:#4b83b5}
 .pyramid-female{fill:#d87583}
 .pyramid-age{font:11px Segoe UI,Arial,sans-serif;fill:#25313b;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
@@ -63,6 +66,17 @@
 .pyramid-center{stroke:#8995a0;stroke-width:1}
 .pyramid-controls{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 14px}
 .pyramid-controls label{display:flex;flex-direction:column;gap:5px;min-width:220px}
+.pyramid-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pyramid-comparison[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+.pyramid-panel{min-width:0;padding:10px;border:1px solid #e1e6eb;border-radius:6px;background:#fff;overflow-x:auto}
+.pyramid-panel-empty{min-height:440px}
+.pyramid-panel-title{min-height:20px;margin:0 0 6px;font-size:13px;font-weight:600;color:#1f3347}
+.pyramid-panel-controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.pyramid-panel-controls label{display:flex;flex-direction:column;gap:5px;min-width:180px}
+.pyramid-count{display:flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.pyramid-count select{min-height:34px;padding:5px 8px}
+@media(max-width:900px){.pyramid-comparison{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.pyramid-title-row{flex-wrap:wrap}.pyramid-download{margin-left:0}.pyramid-format{margin-left:auto}}
 </style>
 </head>
 <body>
