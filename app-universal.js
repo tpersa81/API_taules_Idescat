@@ -1720,7 +1720,7 @@ function downloadPopulationPyramidImage(){
  svg.setAttribute("width",String(exportWidth));
  svg.setAttribute("height",String(exportHeight));
  var style=document.createElementNS("http://www.w3.org/2000/svg","style");
- style.textContent=".pyramid-male{fill:#4b83b5}.pyramid-female{fill:#d87583}.pyramid-age{font:11px Segoe UI,Arial,sans-serif;fill:#25313b;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}.pyramid-axis{font:600 12px Segoe UI,Arial,sans-serif;fill:#45515c}.pyramid-tick{font:10px Segoe UI,Arial,sans-serif;fill:#68737e}.pyramid-grid{stroke:#dbe1e6;stroke-width:1}.pyramid-center{stroke:#8995a0;stroke-width:1}";
+ style.textContent=".pyramid-male{fill:#4b83b5}.pyramid-female{fill:#d87583}.pyramid-age{font:11px Segoe UI,Arial,sans-serif;fill:#25313b;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}.pyramid-axis{font:600 15px Segoe UI,Arial,sans-serif;fill:#45515c}.pyramid-tick{font:10px Segoe UI,Arial,sans-serif;fill:#68737e}.pyramid-grid{stroke:#c4cdd6;stroke-width:1}.pyramid-center{stroke:#8995a0;stroke-width:1}";
  var background=document.createElementNS("http://www.w3.org/2000/svg","rect");
  background.setAttribute("width",String(exportWidth));background.setAttribute("height",String(exportHeight));background.setAttribute("fill","#fff");
  svg.appendChild(background);svg.appendChild(style);
