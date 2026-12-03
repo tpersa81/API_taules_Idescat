@@ -20,6 +20,24 @@ window.addEventListener("unhandledrejection",function(e){
  debugGlobalError(r);
 });
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]});
+async function fetchIneJsonProxy(url){
+ var proxies=[
+  "https://cors.tools/proxy?url="+encodeURIComponent(url),
+  "https://api.allorigins.win/raw?url="+encodeURIComponent(url),
+  "https://corsproxy.io/?url="+encodeURIComponent(url),
+  "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url)
+ ],lastError=null;
+ for(var i=0;i<proxies.length;i++){
+  try{
+   var response=await fetch(proxies[i],{cache:"no-store"});
+   if(!response.ok){lastError=new Error("HTTP "+response.status);continue}
+   var body=String(await response.clone().text()||"").replace(/^\uFEFF/,"").trim();
+   if(!body){lastError=new Error("Resposta buida del proxy");continue}
+   try{JSON.parse(body);return response}catch(_){lastError=new Error("El proxy no ha retornat JSON vàlid")}
+  }catch(error){lastError=error}
+ }
+ throw lastError||new Error("No hi ha cap proxy disponible");
+}
 async function fetchJson(url,opt){
  opt=opt||{};
  if(state.provider==="istac"||/datos\.canarias\.es\/api\/estadisticas/i.test(String(url))){
@@ -100,14 +118,7 @@ else if(state.provider==="ige"&&/^https:\/\/(?:www\.)?ige\.gal\/igebdt\//i.test(
    if(!igeProxyOk)throw new Error("No s'ha pogut connectar amb l'API de l'IGE. "+(igeProxyErr&&igeProxyErr.message||"Failed to fetch")+" · "+url)
   }
 else if(state.provider==="ine"&&/^https:\/\/servicios\.ine\.es\//i.test(url)){
-   var ineProxyOk=false,ineProxyErr=null;
-   var ineProxies=[
-    "https://api.allorigins.win/raw?url="+encodeURIComponent(url),
-    "https://corsproxy.io/?url="+encodeURIComponent(url),
-    "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url)
-   ];
-   for(var ip=0;ip<ineProxies.length&&!ineProxyOk;ip++){try{var pr=await fetch(ineProxies[ip],{cache:"no-store"});if(pr.ok){r=pr;ineProxyOk=true}else ineProxyErr=new Error("HTTP "+pr.status)}catch(e2){ineProxyErr=e2}}
-   if(!ineProxyOk)throw new Error("No s'ha pogut connectar amb l'API. "+(ineProxyErr&&ineProxyErr.message||"Failed to fetch")+" · "+url)
+   try{r=await fetchIneJsonProxy(url)}catch(ineProxyErr){throw new Error("No s'ha pogut connectar amb l'API. "+(ineProxyErr&&ineProxyErr.message||"Failed to fetch")+" · "+url)}
   }else throw new Error("No s'ha pogut connectar amb l'API. "+(e&&e.message||"Failed to fetch")+" · "+url)
 }
 if(state.provider==="ige"&&/^https:\/\/(?:www\.)?ige\.gal\/igebdt\//i.test(url)&&r&&!r.ok){
@@ -151,14 +162,7 @@ if(state.provider==="istac"&&/^https:\/\/datos\.canarias\.es\/api\/estadisticas\
   if(!istacOk)throw new Error("No s'ha pogut connectar amb l'API d'ISTAC. "+(istacErr&&istacErr.message||("HTTP "+r.status))+" · "+url);
 }
 if(state.provider==="ine"&&/^https:\/\/servicios\.ine\.es\//i.test(url)&&!r.ok){
-  var ineProxyOk2=false,ineProxyErr2=null;
-  var ineProxies2=[
-   "https://api.allorigins.win/raw?url="+encodeURIComponent(url),
-   "https://corsproxy.io/?url="+encodeURIComponent(url),
-   "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url)
-  ];
-  for(var ip2=0;ip2<ineProxies2.length&&!ineProxyOk2;ip2++){try{var pr2=await fetch(ineProxies2[ip2],{cache:"no-store"});if(pr2.ok){r=pr2;ineProxyOk2=true}else ineProxyErr2=new Error("HTTP "+pr2.status)}catch(e3){ineProxyErr2=e3}}
-  if(!ineProxyOk2)throw new Error("No s'ha pogut connectar amb l'API. "+(ineProxyErr2&&ineProxyErr2.message||"HTTP "+r.status)+" · "+url)
+  try{r=await fetchIneJsonProxy(url)}catch(ineProxyErr2){throw new Error("No s'ha pogut connectar amb l'API. "+(ineProxyErr2&&ineProxyErr2.message||"HTTP "+r.status)+" · "+url)}
 }
 var text="";
 try{
