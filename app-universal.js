@@ -6194,6 +6194,7 @@ function vizIsExcludedGeo(label,code){
  var s=vizNorm(label);
  var c=String(code==null?"":code).trim().toUpperCase();
  if(c==="TOTAL"||c==="CAT")return true;
+ if(state.provider==="ine"&&(c==="00"||/espa(?:n|ñ)a|total nacional/.test(s)))return true;
  if(/catalunya|cataluna/.test(s))return true;
  if(/no resident/.test(s)||c==="99")return true;
  return false;
@@ -6203,6 +6204,11 @@ function vizIsExcludedGeo(label,code){
 function vizGeoLevel(geoDim){
  if(!geoDim)return null;
  var id=vizNorm(geoDim.id),lab=vizNorm(geoDim.label);
+ if(state.provider==="ine"){
+  if(/prov/.test(id)||/provinc/.test(lab))return "spainnuts3";
+  if(/ccaa|autonom|comunidad/.test(id+" "+lab))return "spainnuts2";
+  return null;
+ }
  if(/^(mun|municipi|municipio)$/.test(id)||/municip/.test(lab))return "mun";
  if(/^(prov|provincia|province)$/.test(id)||/provinc/.test(lab))return "prov";
  if(/^(at|ambit|ambits)$/.test(id)||/ambit/.test(lab)||/pla territorial/.test(lab))return "at";
@@ -6217,6 +6223,12 @@ function vizGeoLevel(geoDim){
 
 function vizGeoId(level,code,label){
  var c=String(code==null?"":code).trim();
+ if(level==="spainnuts2"||level==="spainnuts3"){
+  var spanishCode=c.replace(/\D/g,"");
+  if(!spanishCode&&label)spanishCode=String(label).match(/\d+/)?.[0]||"";
+  if(spanishCode.length===1)spanishCode="0"+spanishCode;
+  return spanishCode.length===2?spanishCode:null;
+ }
  if(level==="mun"){
   var digits=c.replace(/\D/g,"");
   if(digits.length===5)return digits; // Idescat a vegades 5
@@ -6241,6 +6253,11 @@ function vizGeoId(level,code,label){
   if(n2>=1&&n2<=49)return (n2<10?"0":"")+String(n2);
  }
  return null;
+}
+function vizSupportsMap(level){
+ return state.provider==="idescat"
+  ?["com","mun","prov","at"].indexOf(level)>=0
+  :state.provider==="ine"&&["spainnuts2","spainnuts3"].indexOf(level)>=0;
 }
 function vizComarcaId(code,label){return vizGeoId("com",code,label)}
 
@@ -6434,7 +6451,7 @@ function vizBuildComarcaShare(ds,opts){
    isPercent:false,
    mapData:[],rankData:[],data:[],
    geoDim:det.geoDim,geoLevel:geoLevel,
-   supportsMap:geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at",
+   supportsMap:vizSupportsMap(geoLevel),
    timeDim:det.timeDim,skipped:0,n:0
   };
  }
@@ -6458,16 +6475,18 @@ function vizBuildComarcaShare(ds,opts){
   var g=hasGeo?(r[det.geoDim.id]||{}):null;
   var gCode=hasGeo?String(g.code!=null?g.code:""):"CAT";
   var gLab=hasGeo?String(g.label!=null?g.label:gCode):(provider()&&provider().label||"Total");
-  var isCat=state.provider==="idescat"&&(!hasGeo||/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT");
+  var isCat=state.provider==="idescat"&&(!hasGeo||/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT"),
+      isSpain=state.provider==="ine"&&(/espa(?:n|ñ)a|total nacional/i.test(gLab)||/^0{1,2}$/.test(gCode));
   var isNoRes=hasGeo&&(/no resident/i.test(gLab)||String(gCode)==="99");
   if(isNoRes)return;
-  var cid=hasGeo?(isCat?"TOTAL":(state.provider==="idescat"?vizGeoId(geoLevel,gCode,gLab):(gCode||gLab))):(isCat?"TOTAL":"ALL");
+  var isReference=isCat||isSpain,
+      cid=hasGeo?(isReference?"TOTAL":(state.provider==="idescat"||state.provider==="ine"&&["spainnuts2","spainnuts3"].indexOf(geoLevel)>=0?vizGeoId(geoLevel,gCode,gLab):(gCode||gLab))):(isReference?"TOTAL":"ALL");
   if(!cid)return;
   var val=r.value;
   if(val==null||val==="")return;
   var n=Number(val);
   if(!Number.isFinite(n))return;
-  if(!acc[cid])acc[cid]={id:cid,label:isCat?"Catalunya":gLab,num:null,den:null,isRef:isCat};
+  if(!acc[cid])acc[cid]={id:cid,label:isCat?"Catalunya":(isSpain?"Espanya":gLab),num:null,den:null,isRef:isReference};
   if(matchFilters(r,numFilters))acc[cid].num=n;
   if(useDen&&matchFilters(r,denFilters))acc[cid].den=n;
  });
@@ -6494,7 +6513,7 @@ function vizBuildComarcaShare(ds,opts){
  var metricTitle=metricDims.length
   ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null,unit)
   :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
- var supportsMap=state.provider==="idescat"&&(geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at");
+ var supportsMap=vizSupportsMap(geoLevel);
  return {
   mapData:mapData,
   rankData:rankData,
@@ -6514,7 +6533,7 @@ function vizBuildComarcaShare(ds,opts){
   unitLabel:unit==="permil"?"Tant per mil (‰)":(unit==="units"?"Unitats":"Tant per cent (%)"),
   isPercent:false,
   metricTitle:metricTitle,
-  referenceLabel:rankData.some(function(row){return row.isRef})?"Catalunya":"",
+  referenceLabel:(rankData.find(function(row){return row.isRef})||{}).label||"",
   geoDim:det.geoDim,
   geoLevel:geoLevel,
   supportsMap:supportsMap,
@@ -6536,7 +6555,9 @@ var VISUAL_MAP_FILES={
  prov:"maps/cat2013prov.js",
  at2025:"maps/cat2025at.js",
  at2023:"maps/cat2023at.js",
- at:"maps/cat2014at.js"
+ at:"maps/cat2014at.js",
+ spainnuts2:"maps/spain2014nuts2.js",
+ spainnuts3:"maps/spain2014nuts3.js"
 };
 
 function vizLoadScript(src){
@@ -6601,6 +6622,8 @@ function vizMapByForYearAt(year){
  return "at";
 }
 function vizPreferredMapKeys(geoLevel,year){
+ if(geoLevel==="spainnuts2")return ["spainnuts2"];
+ if(geoLevel==="spainnuts3")return ["spainnuts3"];
  if(geoLevel==="mun")return ["mun"];
  if(geoLevel==="prov")return ["prov"];
  if(geoLevel==="at"){
@@ -6654,8 +6677,8 @@ function vizLoadOneMap(key){
 function ensureVisualLib(preferredBy){
  preferredBy=preferredBy||"com2025";
  if(typeof window.visual==="function"&&vizMapReady(preferredBy))return Promise.resolve();
- if(typeof window.visual==="function"&&vizResolveMapBy(2026))return Promise.resolve();
- if(visualLibPromise)return visualLibPromise;
+ if(visualLibPromise)return visualLibPromise.then(function(){return vizMapReady(preferredBy)?preferredBy:vizLoadOneMap(preferredBy)});
+ if(typeof window.visual==="function"&&vizResolveMapBy(2026))return vizLoadOneMap(preferredBy);
 
  visualLibPromise=Promise.resolve()
   .then(function(){return vizLoadScriptFallback("lib/d3.v3.js")})
@@ -6667,7 +6690,7 @@ function ensureVisualLib(preferredBy){
   })
   .then(function(){
    // Carrega el mapa preferit primer i després la resta (best-effort)
-   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at"];
+   var keys=[preferredBy,"com2025","com2023","com2015","com","mun","prov","at2025","at2023","at","spainnuts2","spainnuts3"];
    var uniq=[],seen={};
    keys.forEach(function(k){if(!seen[k]&&VISUAL_MAP_FILES[k]){seen[k]=true;uniq.push(k)}});
    var loaded=[];
@@ -6687,7 +6710,9 @@ function ensureVisualLib(preferredBy){
     window.visual=function(o){return VisualJS.load(o)};
    }
    if(typeof window.visual!=="function")throw new Error("Visual no ha quedat disponible (visual.js).");
-   if(!vizResolveMapBy(2026)){
+   var isSpainMap=preferredBy==="spainnuts2"||preferredBy==="spainnuts3";
+   if(isSpainMap&&!vizMapReady(preferredBy))throw new Error("No s'ha pogut carregar el mapa d'Espanya "+preferredBy+".");
+   if(!isSpainMap&&!vizResolveMapBy(2026)){
     var have=window.VisualJS&&VisualJS.map?Object.keys(VisualJS.map).join(", "):"(cap)";
     throw new Error("Cap mapa de comarques disponible. Claus a VisualJS.map: "+have+". Carregats: "+(loaded&&loaded.length?loaded.join(", "):"cap")+".");
    }
@@ -6952,7 +6977,7 @@ async function renderVizPanel(){
    var vizGeoCats=built.geoDim&&Array.isArray(built.geoDim.categories)?built.geoDim.categories:[];
    var vizMapHasMultipleGeo=vizGeoCats.filter(function(g){return !vizIsExcludedGeo(g.label,g.code)}).length>1;
    if(built.supportsMap!==false&&vizMapHasMultipleGeo&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
-    var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits"}[built.geoLevel||"com"]||"Mapa";
+    var mapLab={com:"Mapa de comarques",mun:"Mapa de municipis",prov:"Mapa de províncies",at:"Mapa d'àmbits",spainnuts3:"Mapa de províncies",spainnuts2:"Mapa de comunitats autònomes"}[built.geoLevel||"com"]||"Mapa";
     typeOpts+='<option value="cmap"'+(type==="cmap"?' selected':'')+'>'+mapLab+'</option>';
    }
    typeOpts+='<option value="rank"'+(type==="rank"?' selected':'')+'>Ranking</option>';
@@ -7695,9 +7720,9 @@ function drawLineHtml(builtObj,palette){
  try{
   if(!(type==="cmap"&&built.supportsMap)){bindControls();redraw();return;}
   var yPref=vizPeriodYear(built.periodLabel,built.periodCode);
-  await ensureVisualLib(vizMapByForYear(yPref));
+  await ensureVisualLib(vizPreferredMapKeys(built.geoLevel,yPref)[0]||vizMapByForYear(yPref));
  }catch(e){
-  if(status)status.textContent="No s'ha pogut carregar Visual (Idescat): "+(e&&e.message?e.message:e);
+  if(status)status.textContent="No s'ha pogut carregar Visual: "+(e&&e.message?e.message:e);
   return;
  }
  bindControls();
