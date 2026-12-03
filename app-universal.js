@@ -349,7 +349,7 @@ function collection(d){
   return jsonstatCats(d,d.id[0]).map(function(x){return{id:x.code,label:x.label}});
  return[];
 }
-function clearQueryView(){state.pivot={rows:[],columns:[]};state.lastData=null;state.viz=null;state.filters.clear();$("filters").innerHTML="";$("results").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';if($("pivotBuilder"))$("pivotBuilder").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';if($("vizPanel")){var vs=$("vizStatus");if(vs)vs.textContent="";var vc=$("vizChart");if(vc)vc.innerHTML="";var vk=$("vizControls");if(vk)vk.innerHTML="";}$("exportCsv").disabled=true;$("exportXlsx").disabled=true;$("addToCart").disabled=true;$("resultCount").textContent="";if($("temporalOrderWrap"))$("temporalOrderWrap").hidden=true;if($("cellInfo")){$("cellInfo").hidden=true;$("cellInfo").innerHTML=""}}
+function clearQueryView(){state.pivot={rows:[],columns:[]};state.lastData=null;state.viz=null;state.filters.clear();$("filters").innerHTML="";$("results").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';if($("pivotBuilder"))$("pivotBuilder").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';if($("vizPanel")){var vs=$("vizStatus");if(vs)vs.textContent="";var vc=$("vizChart");if(vc)vc.innerHTML="";var vk=$("vizControls");if(vk)vk.innerHTML="";}if($("tabPyramid")){$("tabPyramid").hidden=true;$("tabPyramid").classList.remove("active")}if($("populationPyramid")){$("populationPyramid").hidden=true;$("populationPyramid").innerHTML=""}$("exportCsv").disabled=true;$("exportXlsx").disabled=true;$("addToCart").disabled=true;$("resultCount").textContent="";if($("temporalOrderWrap"))$("temporalOrderWrap").hidden=true;if($("cellInfo")){$("cellInfo").hidden=true;$("cellInfo").innerHTML=""}setResultTab("data")}
 function clearBelow(keepStat){state.pivot={rows:[],columns:[]};if(state.provider==="ine")ineClearNavigation();if(!keepStat)fill($("stat"),[]);["concept","cross","node","table","geo"].forEach(resetSelect);eurostatClearLevels();state.metadata=null;clearQueryView();$("query").disabled=true;$("tableInfo").hidden=true;$("cellInfo").hidden=true}
 function setLabels(){var p=state.provider,ls=p==="idescat"?["Organisme","Operació estadística","Tema","Encreuament","Entrada","Taula","Geografia"]:p==="istac"?["Organisme","Tema","Operació estadística","Taula","—","—"]:p==="pxweb"&&state.pxPreset==="sweden"?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Taula","Geografia"]:p==="pxweb"&&state.pxPreset==="norway"?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Nivell 4","Geografia"]:p==="pxweb"&&state.pxPreset?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Taula","Geografia"]:p==="pxweb"?["Organisme","—","","","",""]:p==="ine"?["Organisme","Grup temàtic","","","","",""]:p==="nomis"?["Organisme","Grup temàtic","Dataset","","",""]:p==="dst"?["Organisme","Tema","Taula","","",""]:p==="cso"?["Organisme","Tema","Subjecte","Producte","Taula",""]:p==="ige"?["Organisme","Grup temàtic","Tema","Taula","—","—"]:["Organisme","Grup temàtic","Tema","Estadística","—","—"];var l=document.querySelectorAll("#step2 > .grid > label");var o1=document.querySelector("#step1 label:nth-child(1)");if(o1&&o1.firstChild)o1.firstChild.textContent=ls[0]+" ";l.forEach(function(x,i){if(x.firstChild&&ls[i+1]!=null)x.firstChild.textContent=ls[i+1]+" "})}
 function recursiveProxyClearFrom(index){
@@ -1512,6 +1512,7 @@ function renderResults(ds){
       '<option value="250"'+(state.pageSize===250?' selected':'')+'>250</option>'+
     '</select></div>';
  $("results").innerHTML=h;
+ if(updatePopulationPyramidVisibility(ds))renderPopulationPyramid(ds,rows);
  renderTemporalOrderControl(ds);
  renderPivotBuilder();
  updateXlsxAvailability();
@@ -1529,6 +1530,159 @@ function setResultPageSize(size){
  state.pageSize=Number(size)||100;
  state.page=1;
  renderResults(ds);
+}
+
+function populationCategoryIsTotal(label,code){
+ var text=(String(label||"")+" "+String(code||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ return /\b(total|tots?|ambdos|ambas|both|all)\b|homes?\s+i\s+dones?|male\s+and\s+female|both\s+sexes/.test(text);
+}
+function populationSexSide(label,code){
+ if(populationCategoryIsTotal(label,code))return null;
+ var text=(String(label||"")+" "+String(code||"")).toLocaleLowerCase("ca");
+ if(/dona|dones|femen|female|women|woman|mujer|\bf\b|♀/.test(text))return"female";
+ if(/home|hombre|mascul|male|men|man|\bm\b|♂/.test(text))return"male";
+ return null;
+}
+function populationAgeRank(category){
+ var text=String(category.label||"")+" "+String(category.code||"");
+ var match=text.match(/\d+(?:[.,]\d+)?/);
+ return match?Number(match[0].replace(",", ".")):null;
+}
+function populationGeographyDimension(d){
+ var id=String(d&&d.id||"").toUpperCase();
+ var label=String(d&&d.label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ return id==="GEO"||/^GEO(?:_|$)/.test(id)||/geograf|territor|provinc|comarca|municip|country|region|area|localitat/.test(label);
+}
+function updatePopulationPyramidVisibility(ds){
+ var button=$("tabPyramid"),panel=$("populationPyramid");
+ if(!button||!panel)return false;
+ var ids=ds&&Array.isArray(ds.id)?ds.id:[];
+ var show=state.provider==="idescat"&&ids.indexOf("SEX")>=0&&ids.indexOf("AGE")>=0;
+ button.hidden=!show;
+ if(!show){
+  panel.hidden=true;
+  panel.innerHTML="";
+  if(button.classList.contains("active"))setResultTab("data");
+ }
+ return show;
+}
+function renderPopulationPyramid(ds,rows){
+ var ageCats=jsonstatCats(ds,"AGE"),sexCats=jsonstatCats(ds,"SEX");
+ var sexSides=new Map(sexCats.map(function(c){return[c.code,populationSexSide(c.label,c.code)]}));
+ var ages=ageCats.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}).map(function(c){return{code:c.code,label:c.label,index:c.index,rank:populationAgeRank(c),male:0,female:0}});
+ ages.sort(function(a,b){
+  if(a.rank!=null&&b.rank!=null&&a.rank!==b.rank)return b.rank-a.rank;
+  return Number(b.index||0)-Number(a.index||0);
+ });
+ var ageByCode=new Map(ages.map(function(c){return[c.code,c]}));
+ var allDims=dims(ds),periodDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&temporal(d)}),
+     geoDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&populationGeographyDimension(d)}),
+     periodCats=periodDim?periodDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
+     geoCats=geoDim?geoDim.categories.filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}):[],
+     box=$("populationPyramid"),
+     oldPeriod=box.querySelector("#pyramidPeriod")&&box.querySelector("#pyramidPeriod").value,
+     oldGeo=box.querySelector("#pyramidGeo")&&box.querySelector("#pyramidGeo").value;
+ var orderedPeriods=periodDim?sortedCats(periodCats,periodDim):[];
+ var selectedPeriod=periodCats.some(function(c){return c.code===oldPeriod})?oldPeriod:(orderedPeriods[0]&&orderedPeriods[0].code);
+ var selectedGeo=geoCats.some(function(c){return c.code===oldGeo})?oldGeo:(geoCats[0]&&geoCats[0].code);
+ var selectedGeoCategory=geoCats.find(function(c){return c.code===selectedGeo}),selectedGeoOption=$("geo")&&$("geo").selectedOptions[0];
+ box.dataset.pyramidPeriodLabel=periodCats.find(function(c){return c.code===selectedPeriod})?.label||"";
+ box.dataset.pyramidGeoLabel=selectedGeoCategory?selectedGeoCategory.label:(selectedGeoOption?selectedGeoOption.textContent.trim().replace(/^[^·]+·\s*/,""): "");
+ var controls=[];
+ if(periodCats.length>1){
+  controls.push('<label for="pyramidPeriod">Període<select id="pyramidPeriod">'+periodCats.map(function(c){return'<option value="'+esc(c.code)+'"'+(c.code===selectedPeriod?' selected':'')+'>'+esc(c.label)+'</option>'}).join("")+'</select></label>');
+ }
+ if(geoCats.length>1){
+  controls.push('<label for="pyramidGeo">Territori<select id="pyramidGeo">'+geoCats.map(function(c){return'<option value="'+esc(c.code)+'"'+(c.code===selectedGeo?' selected':'')+'>'+esc(c.label)+'</option>'}).join("")+'</select></label>');
+ }
+ rows.forEach(function(row){
+  if(periodDim&&selectedPeriod!=null&&row[periodDim.id]&&row[periodDim.id].code!==selectedPeriod)return;
+  if(geoDim&&selectedGeo!=null&&row[geoDim.id]&&row[geoDim.id].code!==selectedGeo)return;
+  var age=ageByCode.get(row.AGE&&row.AGE.code),side=sexSides.get(row.SEX&&row.SEX.code);
+  var value=row.value==null||row.value===""?NaN:Number(row.value);
+  if(age&&side&&Number.isFinite(value))age[side]+=value;
+ });
+ var usable=ages;
+ var controlsMarkup=controls.length?'<div class="pyramid-controls">'+controls.join("")+'</div>':"";
+ if(!usable.length){box.innerHTML=controlsMarkup+'<div class="empty">No hi ha valors d’edat i sexe per representar.</div>';bindPopulationPyramidControls(ds,rows);return}
+ var male=sexCats.find(function(c){return sexSides.get(c.code)==="male"});
+ var female=sexCats.find(function(c){return sexSides.get(c.code)==="female"});
+ var total=usable.reduce(function(s,x){return s+x.male+x.female},0);
+ if(!(total>0)){box.innerHTML=controlsMarkup+'<div class="empty">No hi ha valors positius per representar.</div>';bindPopulationPyramidControls(ds,rows);return}
+ usable.forEach(function(x){x.malePct=x.male/total*100;x.femalePct=x.female/total*100});
+ var peak=Math.max.apply(null,usable.reduce(function(a,x){a.push(x.malePct,x.femalePct);return a},[]));
+ var domain=Math.max(1,Math.ceil(peak*2)/2),width=960,center=480,plotWidth=360,top=34,maxHeight=620;
+ var rowHeight=Math.min(25,(maxHeight-top-50)/usable.length),barHeight=Math.min(18,rowHeight*.72),plotBottom=top+usable.length*rowHeight,height=plotBottom+50;
+ var showAgeLabels=usable.length<=40;
+ var ticks=[0,domain/2,domain],tickMarkup=ticks.map(function(t){
+  var dx=t/domain*plotWidth,lx=center-dx,rx=center+dx,y1=top-4,y2=plotBottom;
+  var lines='<line x1="'+lx+'" y1="'+y1+'" x2="'+lx+'" y2="'+y2+'" class="pyramid-grid"/><line x1="'+rx+'" y1="'+y1+'" x2="'+rx+'" y2="'+y2+'" class="pyramid-grid"/>';
+  if(t===0)return lines+'<text x="'+center+'" y="'+(plotBottom+14)+'" class="pyramid-tick" text-anchor="middle">0%</text>';
+  return lines+'<text x="'+lx+'" y="'+(plotBottom+14)+'" class="pyramid-tick" text-anchor="middle">'+fmt(t,1)+'%</text><text x="'+rx+'" y="'+(plotBottom+14)+'" class="pyramid-tick" text-anchor="middle">'+fmt(t,1)+'%</text>';
+ }).join("");
+ var bars=usable.map(function(x,i){
+  var y=top+i*rowHeight+(rowHeight-barHeight)/2,lw=x.malePct/domain*plotWidth,rw=x.femalePct/domain*plotWidth;
+  return'<g><title>'+esc(x.label)+' · '+esc(male&&male.label||"Homes")+': '+fmt(x.malePct,2)+'% · '+esc(female&&female.label||"Dones")+': '+fmt(x.femalePct,2)+'%</title><rect x="'+(center-lw)+'" y="'+y+'" width="'+lw+'" height="'+barHeight+'" class="pyramid-male"/><rect x="'+center+'" y="'+y+'" width="'+rw+'" height="'+barHeight+'" class="pyramid-female"/>'+(showAgeLabels?'<text x="'+center+'" y="'+(y+barHeight-3)+'" class="pyramid-age" text-anchor="middle">'+esc(x.label)+'</text>':"")+'</g>';
+ }).join("");
+ box.innerHTML=controlsMarkup+'<div class="pyramid-heading"><div class="pyramid-title-row"><strong>Piràmide de població</strong><button type="button" class="secondary pyramid-download" id="pyramidDownload">Desa la imatge</button></div><span>Percentatge sobre la població total; els homes a l’esquerra i les dones a la dreta.</span>'+(showAgeLabels?"":'<span>Les etiquetes d’edat estan amagades per mantenir el gràfic compacte; passa el cursor per consultar cada grup.</span>')+'</div><div class="pyramid-scroll"><svg class="population-pyramid" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Piràmide de població per sexe i edat, en percentatge de la població total"><line x1="'+center+'" y1="'+(top-4)+'" x2="'+center+'" y2="'+plotBottom+'" class="pyramid-center"/>'+tickMarkup+bars+'<text x="'+(center-plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(male&&male.label||"Homes")+'</text><text x="'+(center+plotWidth/2)+'" y="'+(plotBottom+38)+'" class="pyramid-axis" text-anchor="middle">'+esc(female&&female.label||"Dones")+'</text></svg></div>';
+ bindPopulationPyramidControls(ds,rows);
+}
+function bindPopulationPyramidControls(ds,rows){
+ ["pyramidPeriod","pyramidGeo"].forEach(function(id){
+  var control=$(id);
+  if(control)control.onchange=function(){renderPopulationPyramid(ds,rows)};
+ });
+ var download=$("pyramidDownload");
+ if(download)download.onclick=downloadPopulationPyramidImage;
+}
+function downloadPopulationPyramidImage(){
+ var source=$("populationPyramid").querySelector("svg");
+ if(!source)return;
+ var box=$("populationPyramid"),view=source.viewBox.baseVal,svg=source.cloneNode(true),tableTitle=vizTableTitle(),titleLines=[],
+     titleMaxWidth=Math.max(100,view.width*.95-24),titleCanvas=document.createElement("canvas"),titleCtx=null;
+ try{titleCtx=titleCanvas.getContext("2d");if(titleCtx)titleCtx.font="600 13px Arial"}catch(e){}
+ var words=String(tableTitle||"").split(/\s+/),line="";
+ words.forEach(function(word){
+  var candidate=line?line+" "+word:word;
+  var textWidth=titleCtx?titleCtx.measureText(candidate).width:candidate.length*7;
+  if(line&&textWidth>titleMaxWidth){titleLines.push(line);line=word}else line=candidate;
+ });
+ if(line)titleLines.push(line);
+ var territory=box.dataset.pyramidGeoLabel||"",period=box.dataset.pyramidPeriodLabel||"",
+     selectionLine=[territory,period].filter(Boolean).join(". "),
+     statistic=state.stats.find(function(x){return String(x.value)===String(state.selected.stat)}),
+     statisticName=statistic?String(statistic.label||""):"",
+     statPrefix=statistic?String(statistic.value)+" · ":"";
+ if(statPrefix&&statisticName.indexOf(statPrefix)===0)statisticName=statisticName.slice(statPrefix.length);
+ var sourceLine="Font: Idescat"+(statisticName?". "+statisticName:".");
+ var headerHeight=Math.max(56,titleLines.length*17+39),footerHeight=28,
+     exportHeight=view.height+headerHeight+footerHeight;
+ svg.setAttribute("viewBox","0 0 "+view.width+" "+exportHeight);
+ svg.setAttribute("width",String(view.width));
+ svg.setAttribute("height",String(exportHeight));
+ var style=document.createElementNS("http://www.w3.org/2000/svg","style");
+ style.textContent=".pyramid-male{fill:#4b83b5}.pyramid-female{fill:#d87583}.pyramid-age{font:11px Segoe UI,Arial,sans-serif;fill:#25313b;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}.pyramid-axis{font:600 12px Segoe UI,Arial,sans-serif;fill:#45515c}.pyramid-tick{font:10px Segoe UI,Arial,sans-serif;fill:#68737e}.pyramid-grid{stroke:#dbe1e6;stroke-width:1}.pyramid-center{stroke:#8995a0;stroke-width:1}";
+ svg.insertBefore(style,svg.firstChild);
+ var chartGroup=document.createElementNS("http://www.w3.org/2000/svg","g");
+ chartGroup.setAttribute("transform","translate(0 "+headerHeight+")");
+ [].slice.call(svg.childNodes).forEach(function(node){if(node!==style)chartGroup.appendChild(node)});
+ var background=document.createElementNS("http://www.w3.org/2000/svg","rect");
+ background.setAttribute("width",String(view.width));background.setAttribute("height",String(exportHeight));background.setAttribute("fill","#fff");
+ svg.insertBefore(background,style);
+ svg.appendChild(chartGroup);
+ function addExportText(text,x,y,size,weight,color){
+  var node=document.createElementNS("http://www.w3.org/2000/svg","text");
+  node.setAttribute("x",String(x));node.setAttribute("y",String(y));node.setAttribute("font-family","Arial, Helvetica, sans-serif");
+  node.setAttribute("font-size",String(size));node.setAttribute("font-weight",String(weight));node.setAttribute("fill",color);node.textContent=String(text||"");svg.appendChild(node);
+ }
+ titleLines.forEach(function(text,index){addExportText(text,12,18+index*17,13,600,"#0f172a")});
+ if(selectionLine)addExportText(selectionLine,12,titleLines.length*17+31,11,400,"#334155");
+ addExportText(sourceLine,12,headerHeight+view.height+17,10,400,"#475569");
+ svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
+ var imageBlob=new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml;charset=utf-8"});
+ var imageUrl=URL.createObjectURL(imageBlob),link=document.createElement("a");
+ link.href=imageUrl;link.download="piramide-de-poblacio.svg";document.body.appendChild(link);link.click();link.remove();
+ setTimeout(function(){URL.revokeObjectURL(imageUrl)},2000);
 }
 
 var EXCEL_MAX_ROWS=1048576;
@@ -1677,7 +1831,7 @@ function bind(){
   $("stat").onchange=async function(){clearQueryView();await onStatChange();updateUrl()};
  $("concept").onchange=async function(){clearQueryView();if(state.provider==="ine")return;if(state.provider==="pxweb"&&state.pxPreset!=="eustat")await pxSelect("concept");else if(state.provider==="eurostat")await eurostatSelectLevel("concept");else if(state.provider==="pxweb"&&state.pxPreset==="eustat"){state.selected.concept=$("concept").value;state.selected.cross="";state.selected.node="";state.selected.table="";resetSelect("cross");resetSelect("node");resetSelect("table");resetSelect("geo");var et=await eustatLoadOperationTables(state.selected.concept);if(et.length===1){$("cross").value=et[0].id;await $("cross").onchange()}}else{state.selected.concept=$("concept").value;state.selected.cross="";state.selected.node="";state.selected.table="";state.selected.geo="";["cross","node","table","geo"].forEach(resetSelect);state.metadata=null;state.filters.clear();$("filters").innerHTML="";$("results").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';$("query").disabled=true;$("exportCsv").disabled=true;$("exportXlsx").disabled=true;$("addToCart").disabled=true;$("tableInfo").hidden=true;$("cellInfo").hidden=true;var c=state.selected.concept,rows=(state.catalog||[]).filter(function(r){return r.concept===c}),x=[...new Set(rows.map(function(r){return r.cross}).filter(Boolean))];fill($("cross"),x.map(function(v){return{value:v,label:v}}));updateIdescatLevelVisibility();$("cross").disabled=!x.length;if(x.length===1){$("cross").value=x[0];await $("cross").onchange()}else if(x.length===0){var ids=[...new Set(rows.map(function(r){return String(r.node)}).filter(Boolean))];fill($("node"),ids.map(function(id){var q=rows.find(function(r){return String(r.node)===id});updateIdescatLevelVisibility();return{value:id,label:id+" · "+q.name}}));$("node").disabled=!ids.length;if(ids.length===1){$("node").value=ids[0];await onNodeChange()}}}};
  $("cross").onchange=async function(){clearQueryView();if(state.provider==="pxweb"&&state.pxPreset!=="eustat")await pxSelect("cross");else if(state.provider==="eurostat")await eurostatSelectLevel("cross");else if(state.provider==="pxweb"&&state.pxPreset==="eustat"){var et=(state.eustatTables||[]).find(function(r){return r.id===$("cross").value});if(et){state.selected.cross=et.id;state.selected.node=et.id;state.selected.table=et.id;if(et.type==="px"){await pxFlatSelectTable(et.id)}else{state.metadata=null;$("query").disabled=true;$("exportCsv").disabled=true;$("exportXlsx").disabled=true;$("addToCart").disabled=true;$("tableInfo").hidden=false;$("cellInfo").hidden=true;$("tableInfo").innerHTML="<strong>Taula:</strong> "+esc(et.label)+"<span class=\"path\">"+esc(et.url)+"</span><p><a href=\""+esc(et.url)+"\" target=\"_blank\" rel=\"noopener\">Obre/descarrega la taula</a></p>"}}}else{var c=$("concept").value,x=$("cross").value;state.selected.cross=x;state.selected.node="";state.selected.table="";state.selected.geo="";resetSelect("node");resetSelect("table");resetSelect("geo");state.metadata=null;state.filters.clear();$("filters").innerHTML="";$("results").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';$("query").disabled=true;$("exportCsv").disabled=true;$("exportXlsx").disabled=true;$("addToCart").disabled=true;$("tableInfo").hidden=true;$("cellInfo").hidden=true;var r=(state.catalog||[]).filter(function(v){return v.concept===c&&v.cross===x}),ids=[...new Set(r.map(function(v){return v.node}))];fill($("node"),ids.map(function(id){var q=r.find(function(v){return v.node===id});updateIdescatLevelVisibility();return{value:id,label:id+" · "+q.name}}));$("node").disabled=!ids.length;if(ids.length===1){$("node").value=ids[0];await onNodeChange()}}};
- $("node").onchange=async function(){clearQueryView();if(state.provider==="ine")return;if(state.provider==="eurostat")await eurostatSelectLevel("node");else await onNodeChange()};$("table").onchange=onTableChange;$("geo").onchange=onGeoChange;$("tabData").onclick=function(){setResultTab("data")};$("tabPivot").onclick=function(){setResultTab("pivot")};if($("tabViz"))$("tabViz").onclick=function(){setResultTab("viz")};
+ $("node").onchange=async function(){clearQueryView();if(state.provider==="ine")return;if(state.provider==="eurostat")await eurostatSelectLevel("node");else await onNodeChange()};$("table").onchange=onTableChange;$("geo").onchange=onGeoChange;$("tabData").onclick=function(){setResultTab("data")};$("tabPivot").onclick=function(){setResultTab("pivot")};if($("tabViz"))$("tabViz").onclick=function(){setResultTab("viz")};if($("tabPyramid"))$("tabPyramid").onclick=function(){setResultTab("pyramid")};
  try{updateVizTabVisibility()}catch(e){}$("results").addEventListener("click",function(e){var b=e.target.closest("button[data-page]");if(b&&!b.disabled)setResultPage(Number(b.dataset.page))});$("results").addEventListener("change",function(e){if(e.target.matches("select[data-page-select]"))setResultPage(Number(e.target.value));if(e.target.matches("select[data-page-size]"))setResultPageSize(Number(e.target.value))});$("temporalOrder").onchange=function(){setTemporalOrder(this.value)};$("query").onclick=runQuery;$("exportCsv").onclick=exportCSV;$("exportXlsx").onclick=exportXLSX;$("addToCart").onclick=addCart;$("cartExport").onclick=exportCart;$("cartClear").onclick=function(){state.cart=[];renderCart()};$("cartToggle").onclick=function(){var p=$("cartPanel");p.hidden=false;$("cartToggle").setAttribute("aria-expanded","true");p.scrollIntoView({behavior:"smooth",block:"start"})};$("clear").onclick=function(){if(state.metadata)renderMetadata(state.metadata)}
 }
 function updateUrl(){var q=new URLSearchParams();q.set("provider",state.provider==="nomis"?"ons":state.provider);if(state.provider==="pxweb")q.set("px",state.pxPreset);if(state.selected.stat)q.set("stat",state.selected.stat);history.replaceState(null,"","?"+q.toString())}
@@ -5836,14 +5990,16 @@ function updateVizTabVisibility(){
  }
 }
 function setResultTab(which){
- var dataB=$("tabData"),pivotB=$("tabPivot"),vizB=$("tabViz");
- var res=$("results"),piv=$("pivotBuilder"),viz=$("vizPanel");
+ var dataB=$("tabData"),pivotB=$("tabPivot"),vizB=$("tabViz"),pyramidB=$("tabPyramid");
+ var res=$("results"),piv=$("pivotBuilder"),viz=$("vizPanel"),pyramid=$("populationPyramid");
  if(dataB)dataB.classList.toggle("active",which==="data");
  if(pivotB)pivotB.classList.toggle("active",which==="pivot");
  if(vizB)vizB.classList.toggle("active",which==="viz");
+ if(pyramidB)pyramidB.classList.toggle("active",which==="pyramid");
  if(res)res.hidden=which!=="data";
  if(piv)piv.hidden=which!=="pivot";
  if(viz)viz.hidden=which!=="viz";
+ if(pyramid)pyramid.hidden=which!=="pyramid";
  if(which==="pivot")renderPivotBuilder();
  if(which==="viz")renderVizPanel();
 }
