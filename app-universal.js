@@ -1548,6 +1548,22 @@ function populationAgeRank(category){
  var match=text.match(/\d+(?:[.,]\d+)?/);
  return match?Number(match[0].replace(",", ".")):null;
 }
+function populationPyramidPeak(ageCategories,sexCats,rows,periodDim,geoDim,selectedPeriod,selectedGeo){
+ var sexSides=new Map(sexCats.map(function(c){return[c.code,populationSexSide(c.label,c.code)]})),
+     ageCodes=new Set(ageCategories.map(function(c){return c.code})),values=new Map();
+ rows.forEach(function(row){
+  if(periodDim&&selectedPeriod!=null&&row[periodDim.id]&&row[periodDim.id].code!==selectedPeriod)return;
+  if(geoDim&&selectedGeo!=null&&row[geoDim.id]&&row[geoDim.id].code!==selectedGeo)return;
+  var age=row.AGE&&row.AGE.code,side=sexSides.get(row.SEX&&row.SEX.code),value=row.value==null||row.value===""?NaN:Number(row.value);
+  if(!ageCodes.has(age)||!side||!Number.isFinite(value))return;
+  var pair=values.get(age)||{male:0,female:0};pair[side]+=value;values.set(age,pair);
+ });
+ var total=0,peak=0;
+ values.forEach(function(pair){total+=pair.male+pair.female});
+ if(!(total>0))return 0;
+ values.forEach(function(pair){peak=Math.max(peak,pair.male/total*100,pair.female/total*100)});
+ return peak;
+}
 function populationGeographyDimension(d){
  var id=String(d&&d.id||"").toUpperCase();
  var label=String(d&&d.label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -1566,7 +1582,7 @@ function updatePopulationPyramidVisibility(ds){
  }
  return show;
 }
-function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,selectedPeriod,selectedGeo){
+function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,selectedPeriod,selectedGeo,sharedDomain){
  var sexSides=new Map(sexCats.map(function(c){return[c.code,populationSexSide(c.label,c.code)]}));
  var ages=ageCategories.map(function(c){return{code:c.code,label:c.label,index:c.index,rank:populationAgeRank(c),male:0,female:0}});
  ages.sort(function(a,b){if(a.rank!=null&&b.rank!=null&&a.rank!==b.rank)return b.rank-a.rank;return Number(b.index||0)-Number(a.index||0)});
@@ -1584,7 +1600,7 @@ function populationPyramidSvg(ageCategories,sexCats,rows,periodDim,geoDim,select
  var male=sexCats.find(function(c){return sexSides.get(c.code)==="male"});
  var female=sexCats.find(function(c){return sexSides.get(c.code)==="female"});
  var peak=Math.max.apply(null,ages.reduce(function(a,x){a.push(x.malePct,x.femalePct);return a},[]));
- var domain=Math.max(1,Math.ceil(peak*2)/2),width=960,center=480,plotWidth=360,top=34,maxHeight=640;
+ var domain=sharedDomain||Math.max(1,Math.ceil(peak*2)/2),width=960,center=480,plotWidth=360,top=34,maxHeight=640;
  var rowHeight=(maxHeight-top-50)/Math.max(1,ages.length),barHeight=rowHeight,plotBottom=top+ages.length*rowHeight,height=maxHeight;
  var showAgeLabels=ages.length<=40;
  var ticks=[0,domain/2,domain],tickMarkup=ticks.map(function(t){
@@ -1610,13 +1626,15 @@ function renderPopulationPyramid(ds,rows){
  var oldCount=Number(box.querySelector("#pyramidCount")&&box.querySelector("#pyramidCount").value)||1,
      count=oldCount===2||oldCount===4?oldCount:1,
      format=box.querySelector("#pyramidExportFormat")&&box.querySelector("#pyramidExportFormat").value||"svg",
+     orderedPeriods=periodDim?sortedCats(periodCats,periodDim):[],
+     sliderPeriods=orderedPeriods.slice().reverse(),
      oldPanels=[].slice.call(box.querySelectorAll(".pyramid-panel")).map(function(panel){
+      var periodControl=panel.querySelector("[data-pyramid-period]");
       return{
-       period:panel.querySelector("[data-pyramid-period]")?.value||panel.dataset.periodCode||"",
+       period:periodControl?(periodControl.type==="range"?((sliderPeriods[Number(periodControl.value)]||{}).code||""):periodControl.value):panel.dataset.periodCode||"",
        geo:panel.querySelector("[data-pyramid-geo]")?.value||panel.dataset.geoCode||""
       };
      }),
-     orderedPeriods=periodDim?sortedCats(periodCats,periodDim):[],
      defaultPeriod=orderedPeriods[0]&&orderedPeriods[0].code,
      defaultGeo=geoCats[0]&&geoCats[0].code,
      periodCount=Math.max(1,periodCats.length),geoCount=Math.max(1,geoCats.length),
@@ -1626,33 +1644,65 @@ function renderPopulationPyramid(ds,rows){
      periodOpts=periodCats.map(function(c){return'<option value="'+esc(c.code)+'">'+esc(c.label)+'</option>'}).join(""),
      geoOpts=geoCats.map(function(c){return'<option value="'+esc(c.code)+'">'+esc(c.label)+'</option>'}).join(""),
      panelsMarkup=[];
+ var panelSelections=[];
  for(var i=0;i<count;i++){
   if(i>=combinationCount){
-   panelsMarkup.push('<section class="pyramid-panel pyramid-panel-empty" aria-hidden="true"></section>');
+   panelSelections.push(null);
    continue;
   }
   var saved=oldPanels[i]||{},
       period=periodCats.some(function(c){return c.code===saved.period})?saved.period:(orderedPeriods[Math.floor(i/geoCount)%periodCount]||{}).code||defaultPeriod,
-      geo=geoCats.some(function(c){return c.code===saved.geo})?saved.geo:(geoCats[i%geoCount]||{}).code||defaultGeo,
+      geo=geoCats.some(function(c){return c.code===saved.geo})?saved.geo:(geoCats[i%geoCount]||{}).code||defaultGeo;
+  panelSelections.push({period:period,geo:geo});
+ }
+ var sharedPeak=0;
+ if(count>1)panelSelections.forEach(function(selection){
+  if(selection)sharedPeak=Math.max(sharedPeak,populationPyramidPeak(ageCats,sexCats,rows,periodDim,geoDim,selection.period,selection.geo));
+ });
+ var sharedDomain=count>1&&sharedPeak>0?Math.max(1,Math.ceil(sharedPeak*2)/2):null;
+ for(var i=0;i<count;i++){
+  var selection=panelSelections[i];
+  if(!selection){panelsMarkup.push('<section class="pyramid-panel pyramid-panel-empty" aria-hidden="true"></section>');continue;}
+  var period=selection.period,geo=selection.geo,
       periodCat=periodCats.find(function(c){return c.code===period}),
       geoCat=geoCats.find(function(c){return c.code===geo}),
       periodLabel=periodCat&&periodCat.label||"",
       geoLabel=geoCat&&geoCat.label||rootGeoLabel,
       selections=[];
-  if(periodCats.length>1)selections.push('<label for="pyramidPeriod'+i+'">Període<select id="pyramidPeriod'+i+'" data-pyramid-period>'+periodOpts.replace('value="'+esc(period)+'"','value="'+esc(period)+'" selected')+'</select></label>');
+  if(periodCats.length>1&&count===1){
+   var periodIndex=Math.max(0,sliderPeriods.findIndex(function(c){return c.code===period}));
+   selections.push('<label class="pyramid-period-slider" for="pyramidPeriod'+i+'">Període <span class="pyramid-period-value">'+esc(periodLabel)+'</span><input id="pyramidPeriod'+i+'" type="range" min="0" max="'+(orderedPeriods.length-1)+'" step="1" value="'+periodIndex+'" data-pyramid-period></label>');
+  }else if(periodCats.length>1)selections.push('<label for="pyramidPeriod'+i+'">Període<select id="pyramidPeriod'+i+'" data-pyramid-period>'+periodOpts.replace('value="'+esc(period)+'"','value="'+esc(period)+'" selected')+'</select></label>');
   if(geoCats.length>1)selections.push('<label for="pyramidGeo'+i+'">Territori<select id="pyramidGeo'+i+'" data-pyramid-geo>'+geoOpts.replace('value="'+esc(geo)+'"','value="'+esc(geo)+'" selected')+'</select></label>');
-  var chart=populationPyramidSvg(ageCats,sexCats,rows,periodDim,geoDim,period,geo),
+  var chart=populationPyramidSvg(ageCats,sexCats,rows,periodDim,geoDim,period,geo,sharedDomain),
       label=[geoLabel,periodLabel].filter(Boolean).join(". ");
   panelsMarkup.push('<section class="pyramid-panel" data-period-code="'+esc(period||"")+'" data-period-label="'+esc(periodLabel)+'" data-geo-code="'+esc(geo||"")+'" data-geo-label="'+esc(geoLabel)+'"><div class="pyramid-panel-title">'+esc(label)+'</div><div class="pyramid-panel-controls">'+selections.join("")+'</div>'+(chart?chart:'<div class="empty">No hi ha valors per a aquesta combinació.</div>')+'</section>');
  }
  var showAgeLabels=ageCats.length<=40;
  box.innerHTML='<div class="pyramid-heading"><div class="pyramid-title-row"><strong>Piràmide de població</strong><label class="pyramid-count">Nombre de piràmides<select id="pyramidCount"><option value="1"'+(count===1?' selected':'')+'>1</option><option value="2"'+(count===2?' selected':'')+'>2</option><option value="4"'+(count===4?' selected':'')+'>4</option></select></label><button type="button" class="secondary pyramid-download" id="pyramidDownload">Desa la imatge</button><label class="pyramid-format">Format<select id="pyramidExportFormat"><option value="svg"'+(format==="svg"?' selected':'')+'>.svg</option><option value="png"'+(format==="png"?' selected':'')+'>.png</option><option value="jpg"'+(format==="jpg"?' selected':'')+'>.jpg</option></select></label></div><span>Percentatge sobre la població total; els homes a l’esquerra i les dones a la dreta.</span>'+(showAgeLabels?"":'<span>Les etiquetes d’edat estan amagades per mantenir el gràfic compacte; passa el cursor per consultar cada grup.</span>')+'</div><div class="pyramid-comparison" data-count="'+count+'">'+panelsMarkup.join("")+'</div>';
- bindPopulationPyramidControls(ds,rows);
+ bindPopulationPyramidControls(ds,rows,sliderPeriods);
 }
-function bindPopulationPyramidControls(ds,rows){
+function bindPopulationPyramidControls(ds,rows,periods){
  var count=$("pyramidCount");
  if(count)count.onchange=function(){renderPopulationPyramid(ds,rows)};
+ var ageCats=jsonstatCats(ds,"AGE").filter(function(c){return!populationCategoryIsTotal(c.label,c.code)}),sexCats=jsonstatCats(ds,"SEX"),allDims=dims(ds),
+     periodDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&temporal(d)}),
+     geoDim=allDims.find(function(d){return d.id!=="SEX"&&d.id!=="AGE"&&populationGeographyDimension(d)});
  [].slice.call($("populationPyramid").querySelectorAll(".pyramid-panel select")).forEach(function(control){control.onchange=function(){renderPopulationPyramid(ds,rows)}});
+ [].slice.call($("populationPyramid").querySelectorAll(".pyramid-panel input[type=range]")).forEach(function(control){
+  control.oninput=function(){
+   var period=periods[Number(control.value)],panel=control.closest(".pyramid-panel");
+   if(!period||!panel)return;
+   var label=panel.querySelector(".pyramid-period-value"),geoCode=panel.dataset.geoCode||"",geoLabel=panel.dataset.geoLabel||"";
+   if(label)label.textContent=period.label;
+   panel.dataset.periodCode=period.code;panel.dataset.periodLabel=period.label;
+   var title=[geoLabel,period.label].filter(Boolean).join(". "),titleNode=panel.querySelector(".pyramid-panel-title");
+   if(titleNode)titleNode.textContent=title;
+   var chart=populationPyramidSvg(ageCats,sexCats,rows,periodDim,geoDim,period.code,geoCode),current=panel.querySelector("svg.population-pyramid"),empty=panel.querySelector(".empty");
+   if(chart){var wrapper=document.createElement("div");wrapper.innerHTML=chart;var next=wrapper.firstChild;if(current)current.replaceWith(next);else if(empty)empty.replaceWith(next)}
+   else if(current){var message=document.createElement("div");message.className="empty";message.textContent="No hi ha valors per a aquesta combinació.";current.replaceWith(message)}
+  };
+ });
  var download=$("pyramidDownload");
  if(download)download.onclick=downloadPopulationPyramidImage;
 }
@@ -6403,11 +6453,11 @@ function vizBuildComarcaShare(ds,opts){
   }
   var g=hasGeo?(r[det.geoDim.id]||{}):null;
   var gCode=hasGeo?String(g.code!=null?g.code:""):"CAT";
-  var gLab=hasGeo?String(g.label!=null?g.label:gCode):"Catalunya";
-  var isCat=!hasGeo||/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT";
+  var gLab=hasGeo?String(g.label!=null?g.label:gCode):(provider()&&provider().label||"Total");
+  var isCat=state.provider==="idescat"&&(!hasGeo||/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT");
   var isNoRes=hasGeo&&(/no resident/i.test(gLab)||String(gCode)==="99");
   if(isNoRes)return;
-  var cid=hasGeo?(isCat?"TOTAL":vizGeoId(geoLevel,gCode,gLab)):"TOTAL";
+  var cid=hasGeo?(isCat?"TOTAL":(state.provider==="idescat"?vizGeoId(geoLevel,gCode,gLab):(gCode||gLab))):(isCat?"TOTAL":"ALL");
   if(!cid)return;
   var val=r.value;
   if(val==null||val==="")return;
@@ -6440,7 +6490,7 @@ function vizBuildComarcaShare(ds,opts){
  var metricTitle=metricDims.length
   ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null,unit)
   :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
- var supportsMap=geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at";
+ var supportsMap=state.provider==="idescat"&&(geoLevel==="com"||geoLevel==="mun"||geoLevel==="prov"||geoLevel==="at");
  return {
   mapData:mapData,
   rankData:rankData,
@@ -6460,6 +6510,7 @@ function vizBuildComarcaShare(ds,opts){
   unitLabel:unit==="permil"?"Tant per mil (‰)":(unit==="units"?"Unitats":"Tant per cent (%)"),
   isPercent:false,
   metricTitle:metricTitle,
+  referenceLabel:rankData.some(function(row){return row.isRef})?"Catalunya":"",
   geoDim:det.geoDim,
   geoLevel:geoLevel,
   supportsMap:supportsMap,
@@ -7215,7 +7266,7 @@ var sourceText="Font: Idescat.";
     h+='<div class="viz-bar-lab">'+esc(lab)+'</div>';
     h+='</div>';
    });
-   h+='</div><div class="viz-rank-foot">Catalunya com a referència (contrast) · escala 0–'+scaleMax.toLocaleString("ca-ES")+unitSymbol+'</div></div>';
+   h+='</div><div class="viz-rank-foot">'+(built.referenceLabel?esc(built.referenceLabel)+' com a referència (contrast) · ':'')+'escala 0–'+scaleMax.toLocaleString("ca-ES")+unitSymbol+'</div></div>';
    el.innerHTML=h;
    return;
   }
@@ -7233,7 +7284,7 @@ var sourceText="Font: Idescat.";
    h+='<div class="viz-rank-val">'+Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1,minimumFractionDigits:1})+unitSymbol+'</div>';
    h+='</div>';
   });
-  h+='</div><div class="viz-rank-foot">Catalunya com a referència (barra de contrast) · escala 0–100</div>';
+  h+='</div><div class="viz-rank-foot">'+(built.referenceLabel?esc(built.referenceLabel)+' com a referència (barra de contrast) · ':'')+'escala 0–100</div>';
   el.innerHTML=h;
  }
 function drawLineHtml(builtObj,palette){
@@ -7489,7 +7540,7 @@ function drawLineHtml(builtObj,palette){
   var payload={
    id:"vizChart",lang:"ca",
    title:built.metricTitle,
-   geo:"Catalunya",
+   geo:built.referenceLabel||"",
    time:String(built.periodLabel||""),
    footer:[vizTableTitle(),"Idescat Visual"],
    dec:built.unitFactor===1?2:1,
