@@ -1776,7 +1776,7 @@ function downloadPopulationPyramidImage(){
      statisticName=statistic?String(statistic.label||""):"",
      statPrefix=statistic?String(statistic.value)+" · ":"";
  if(statPrefix&&statisticName.indexOf(statPrefix)===0)statisticName=statisticName.slice(statPrefix.length);
- var sourceLine="Font: "+(provider()&&provider().label||"Idescat")+(statisticName?". "+statisticName:".");
+ var sourceLine=vizSourceLine(statisticName);
  var views=sources.map(function(source){return source&&source.viewBox.baseVal}),
      chartHeight=Math.max.apply(null,views.filter(Boolean).map(function(view){return view.height}))*scale,
      titleHeight=Math.max(56,titleLines.length*17+22),rowBlock=chartHeight+38,footerHeight=28,
@@ -6138,6 +6138,17 @@ function vizTableTitle(){
  if(state.selected&&state.selected.table)return String(state.selected.table);
  return "Consulta";
 }
+function vizSourceLine(idescatStatistic){
+ if(state.provider==="ine"){
+  var operation=String(state.inePath&&state.inePath[2]||"").trim();
+  if(!operation){
+   var found=(state.ineOperations||[]).find(function(item){return String(item.Id||item.Codigo||"")===String(state.selected.stat||"")});
+   operation=String(found&&(found.Nombre||found.nombre||found.Name)||"").trim();
+  }
+  return "Font: INE"+(operation?". "+operation:"")+".";
+ }
+ return "Font: Idescat"+(idescatStatistic?". "+String(idescatStatistic):"")+".";
+}
 
 function vizNorm(s){
  return String(s==null?"":s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -7120,7 +7131,7 @@ async function renderVizPanel(){
     clone.setAttribute("height",String(oh+titleH));
    }
 
-var sourceText="Font: Idescat.";
+var sourceText=vizSourceLine();
    if(chartType==="cmap"){
     var geo=String((typeof built!=="undefined"&&built&&built.geoLevel)||"").toLowerCase();
     var filename=geo.indexOf("prov")>=0?"mapa-provincies.svg":
@@ -7213,7 +7224,7 @@ var sourceText="Font: Idescat.";
   addText(svg,16,22,tableTitle,14,600,"#0f172a");
   addText(svg,16,42,metricTitle,12,400,"#334155");
   addText(svg,16,60,periodTitle,12,400,"#64748b");
-  var sourceText="Font: Idescat.";
+  var sourceText=vizSourceLine();
 
   var unitSymbol=(built&&built.unitSymbol)||"";
   var maxVal=1;
@@ -7287,6 +7298,7 @@ var sourceText="Font: Idescat.";
   // Ranking (i %): escala fixa 0–100. Valors absoluts al gràfic de barres: 0–max.
   var unitSymbol=built.unitSymbol||"";
   var scaleMax=built.unitFactor===1000?1000:(built.unitFactor===100?100:max);
+  var sourceNote=state.provider==="ine"?" · "+esc(vizSourceLine()):"";
   if(mode==="rank"&&built.unitFactor===1)scaleMax=max;
   if(scaleMax<=0)scaleMax=1;
 
@@ -7307,7 +7319,7 @@ var sourceText="Font: Idescat.";
     h+='<div class="viz-bar-lab">'+esc(lab)+'</div>';
     h+='</div>';
    });
-   h+='</div><div class="viz-rank-foot">'+(built.referenceLabel?esc(built.referenceLabel)+' com a referència (contrast) · ':'')+'escala 0–'+scaleMax.toLocaleString("ca-ES")+unitSymbol+'</div></div>';
+   h+='</div><div class="viz-rank-foot">'+(built.referenceLabel?esc(built.referenceLabel)+' com a referència (contrast) · ':'')+'escala 0–'+scaleMax.toLocaleString("ca-ES")+unitSymbol+sourceNote+'</div></div>';
    el.innerHTML=h;
    return;
   }
@@ -7325,7 +7337,7 @@ var sourceText="Font: Idescat.";
    h+='<div class="viz-rank-val">'+Number(r.val).toLocaleString("ca-ES",{maximumFractionDigits:1,minimumFractionDigits:1})+unitSymbol+'</div>';
    h+='</div>';
   });
-  h+='</div><div class="viz-rank-foot">'+(built.referenceLabel?esc(built.referenceLabel)+' com a referència (barra de contrast) · ':'')+'escala 0–100</div>';
+  h+='</div><div class="viz-rank-foot">'+(built.referenceLabel?esc(built.referenceLabel)+' com a referència (barra de contrast) · ':'')+'escala 0–100'+sourceNote+'</div>';
   el.innerHTML=h;
  }
 function drawLineHtml(builtObj,palette){
@@ -7416,7 +7428,7 @@ function drawLineHtml(builtObj,palette){
    lx+=14+Math.min(120,s.label.length*6)+12;
   });
   svg+='</svg>';
-  el.innerHTML='<div class="viz-line">'+svg+'</div>';
+  el.innerHTML='<div class="viz-line">'+svg+'</div>'+(state.provider==="ine"?'<div class="viz-rank-foot">'+esc(vizSourceLine())+'</div>':"");
  }
 
  function redraw(){
@@ -7583,7 +7595,7 @@ function drawLineHtml(builtObj,palette){
    title:built.metricTitle,
    geo:built.referenceLabel||"",
    time:String(built.periodLabel||""),
-   footer:[vizTableTitle(),"Idescat Visual"],
+   footer:[vizTableTitle(),vizSourceLine()],
    dec:built.unitFactor===1?2:1,
    unit:{symbol:built.unitSymbol||"",position:"end"},
    legend:false,type:"cmap",by:mapBy,fixed:[920,720],
