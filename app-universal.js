@@ -3472,6 +3472,20 @@ async function ineLoadBaseLevel(pageUrl){
   if(hierarchical.length)return hierarchical;
  }
 
+ // A dynt3 capsel page repeats the full navigation tree around its content.
+ // Read only the children of the selected capsel first; a document-wide scan
+ // also picks up the operation and neighboring result groups from that tree.
+ if(onCapselPage){
+  var currentAnchor=doc.querySelector('a[id="c_'+String(currentCapsel)+'"]'),currentLi=currentAnchor&&currentAnchor.closest("li"),currentList=null;
+  if(currentLi){
+   Array.from(currentLi.children||[]).some(function(child){if(child.tagName==="UL"){currentList=child;return true}return false});
+   if(currentList){
+    var scopedItems=parseUl(currentList,0);
+    if(scopedItems.length)return scopedItems;
+   }
+  }
+ }
+
  // ========== 3) Pàgina dynt3 (capsel): prioritzar TAULES del contingut ==========
  // El menú lateral repeteix els germans (Población/Activos/Parados…); no s'han
  // d'oferir com a fills del node actual si ja hi ha taules.
