@@ -3481,11 +3481,9 @@ async function ineLoadBaseLevel(pageUrl){
  }
  function addCapsel(info){
   if(!info||info.type!=="capsel")return;
-  // exclusió de germans: mateix padre que la pàgina actual i capsel diferent
-  // (són el menú lateral). Els fills reals solen aparèixer sense taules al contingut.
-  if(currentPadre&&info.padre&&String(info.padre)===String(currentPadre)&&info.capsel&&info.capsel!==currentCapsel){
-   // es recull com a possible fill només si més endavant no hi ha taules
-  }
+  // El menú lateral de INEbase repeteix els nodes germans. No els tornem a
+  // oferir com si fossin fills quan la pàgina actual no té taules visibles.
+  if(currentPadre&&info.padre&&String(info.padre)===String(currentPadre)&&info.capsel&&info.capsel!==currentCapsel)return;
   var k=info.capsel||info.url;
   if(seenC.has(k))return;seenC.add(k);
   capsels.push(info);
@@ -3658,6 +3656,13 @@ async function ineLoadTables(op){
 
 function ineLevelLabel(index){return index===0?"Grup temàtic":index===1?"Tema":index===2?"Operació estadística":"Nivell "+(index-2)}
 
+function ineNavigationItemKey(item){
+ if(!item)return"";
+ if(item.type==="capsel")return"capsel:"+ineNormalizeUrl(item.url||item.id);
+ if(item.type==="section")return"section:"+ineNormalizeUrl(item.url||item.id)+":"+String(item.label||"").trim().toLocaleLowerCase("es");
+ return String(item.type||"")+":"+String(item.id||"");
+}
+
 async function ineSelectRoot(){
  await loadIneNavigation();ineClearNavigation();ineAddLevel(ineNavGroups(),0,ineLevelLabel(0));
 }
@@ -3665,6 +3670,14 @@ async function ineSelectRoot(){
 async function ineSelectLevel(index,val){
  var items=state.ineItems.get("ineLevel"+index)||[],item=items.find(function(x){return String(x.id)===String(val)});
  if(!item)throw new Error("No s'ha trobat l'element de navegació seleccionat.");
+ if(index>=3){
+  var key=ineNavigationItemKey(item),repeated=false;
+  for(var ancestor=index-1;ancestor>=3;ancestor--){
+   var ancestorItems=state.ineItems.get("ineLevel"+ancestor)||[],ancestorId=state.inePath[ancestor],ancestorItem=ancestorItems.find(function(x){return String(x.id)===String(ancestorId)});
+   if(ancestorItem&&ineNavigationItemKey(ancestorItem)===key){repeated=true;break;}
+  }
+  if(repeated){status("INE: s'ha detectat un enllaç repetit a la navegació; s'ha aturat aquesta branca.","error");return;}
+ }
  var box=$("eurostatLevels");
  if(box)Array.from(box.querySelectorAll("label")).forEach(function(l){if(Number(l.dataset.ineLevel)>index)l.remove()});
  state.inePath=state.inePath.slice(0,index);state.inePath[index]=item.id;
