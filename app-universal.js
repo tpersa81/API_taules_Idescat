@@ -57,7 +57,7 @@ async function fetchJson(url,opt){
   opt.headers=Object.assign({"Accept":"application/json, text/json, */*"},opt.headers||{});
  }
 var r;try{r=await fetch(url,opt)}catch(e){
-  if(state.provider==="pxweb"&&((state.pxPreset==="iceland"&&/^https:\/\/px\.hagstofa\.is\//i.test(url))||(state.pxPreset==="finland"&&/^https:\/\/pxdata\.stat\.fi\//i.test(url)))){
+  if(state.provider==="pxweb"&&((state.pxPreset==="iceland"&&/^https:\/\/px\.hagstofa\.is\//i.test(url))||(state.pxPreset==="finland"&&/^https:\/\/pxdata\.stat\.fi\//i.test(url))||(state.pxPreset==="aland"&&/^https:\/\/pxweb\.asub\.ax\//i.test(url)))){
    try{r=await fetch("https://cors.tools/proxy?url="+encodeURIComponent(url),opt)}
    catch(e2){throw new Error("No s'ha pogut connectar amb l'API. "+(e2&&e2.message||"Failed to fetch")+" · "+url)}
   }else if(state.provider==="istac"&&/^https:\/\/datos\.canarias\.es\/api\/estadisticas\//i.test(url)){
@@ -225,12 +225,12 @@ function provider(){var p={idescat:{label:"Idescat",base:"https://api.idescat.ca
 function jsonstatCats(ds,id){var c=ds.dimension&&ds.dimension[id]&&ds.dimension[id].category||{},lab=c.label&&typeof c.label==="object"?c.label:{};if(Array.isArray(c.index))return c.index.map(function(code,i){return{code:String(code),label:String(lab[code]==null?code:lab[code]),index:i}});if(c.index&&typeof c.index==="object")return Object.keys(c.index).map(function(code){return{code:String(code),label:String(lab[code]==null?code:lab[code]),index:Number(c.index[code])}}).sort(function(x,y){return x.index-y.index});return Object.keys(lab).map(function(code,i){return{code:String(code),label:String(lab[code]),index:i}})}
 function dims(ds){return(ds&&Array.isArray(ds.id)?ds.id:[]).filter(function(id){return id!=null&&String(id)!==""}).map(function(id){var d=ds&&ds.dimension&&ds.dimension[id]||{};return{id:String(id),label:d.label||id,role:d.extension&&d.extension.role||d.role||"",categories:jsonstatCats(ds,String(id))}})}
 function temporal(d){
- var id=String(d&&d.id||"").trim().toUpperCase(),
+ var id=String(d&&d.id||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase(),
      label=String(d&&d.label||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase(),
      r=String(d&&d.role||"").toUpperCase(),
      cats=d&&Array.isArray(d.categories)?d.categories:[];
  var explicit=["YEAR","MONTH","QUARTER","SEMESTER","BIMONTH","WEEK","DAY","DATE","TIME","TIME_PERIOD","PERIOD","PERIODO","PERIODO_TEMPORAL"].indexOf(id)>=0;
- var named=id.indexOf("TIME")===0||id.indexOf("PER")===0||label==="PERIODO"||label.indexOf("PERIODO ")===0||label==="PERIOD"||label.indexOf("PERIOD ")===0||label.indexOf("TEMPORAL")>=0||label==="TEMPO"||label.indexOf("TEMPO ")===0||label==="TIEMPO"||label.indexOf("TIEMPO ")===0||label==="TIME"||label.indexOf("TIME ")===0||label.indexOf("YEAR")>=0||label.indexOf("MONTH")>=0||label.indexOf("QUARTER")>=0||label.indexOf("SEMESTER")>=0||label.indexOf("TRIMESTRE")>=0||label.indexOf("MES")===0||label.indexOf("AÑO")>=0||label.indexOf("ANO")>=0||label.indexOf("YEAR")>=0||r.indexOf("TIME")>=0||r.indexOf("TEMPOR")>=0;
+ var named=(id==="AR"&&label==="AR")||id.indexOf("TIME")===0||id.indexOf("PER")===0||label==="AR"||label==="PERIODO"||label.indexOf("PERIODO ")===0||label==="PERIOD"||label.indexOf("PERIOD ")===0||label.indexOf("TEMPORAL")>=0||label==="TEMPO"||label.indexOf("TEMPO ")===0||label==="TIEMPO"||label.indexOf("TIEMPO ")===0||label==="TIME"||label.indexOf("TIME ")===0||label.indexOf("YEAR")>=0||label.indexOf("MONTH")>=0||label.indexOf("QUARTER")>=0||label.indexOf("SEMESTER")>=0||label.indexOf("TRIMESTRE")>=0||label.indexOf("MES")===0||label.indexOf("AÑO")>=0||label.indexOf("ANO")>=0||label.indexOf("YEAR")>=0||r.indexOf("TIME")>=0||r.indexOf("TEMPOR")>=0;
  var temporalCodes=cats.length>0&&cats.every(function(c){
    var code=String(c&&c.code||"").trim(),lab=String(c&&c.label||"").trim();
    return /^\d{4}$/.test(code)||/^\d{4}M\d{1,2}$/i.test(code)||/^\d{4}(?:Q|T)\d$/i.test(code)||/^\d{4}S\d$/i.test(code)||/^\d{4}B\d{1,2}$/i.test(code)||/^\d{4}W\d{1,2}$/i.test(code)||/^\d{4}D\d{1,3}$/i.test(code)||/^\d{4}-(?:M|Q|S|B|W|D)\d{1,3}$/i.test(code)||/^\d{4}-\d{2}(?:-\d{2})?$/.test(code)||
@@ -945,7 +945,7 @@ async function onStatChange(){
   else if(state.provider==="nomis"){await nomisSelectDataset(state.selected.stat)}
   else if(state.pxPreset==="sweden"){await swedenSelectRoot(state.selected.stat)}
   else if(state.pxPreset==="finland"||state.pxPreset==="iceland"||state.pxPreset==="greenland"){await pxRecursiveSelectRoot(state.selected.stat)}
-  else if(["aland","sjv","swiss","croatia","latvia","macedonia","sistat"].indexOf(state.pxPreset)>=0){var rootItem=state.stats.find(function(x){return x.value===state.selected.stat})||{},rootType=String(rootItem.type||"").toLowerCase();if(rootType==="t"||rootType==="table"||/\.px$/i.test(state.selected.stat)){await pxRecursiveLoadTable({id:state.selected.stat,tableId:state.selected.stat,type:"t",label:rootItem.label,path:[state.selected.stat]})}else await pxRecursiveSelectRoot(state.selected.stat)}
+  else if(["aland","sjv","swiss","croatia","latvia","macedonia","sistat"].indexOf(state.pxPreset)>=0){var rootItem=state.stats.find(function(x){return x.value===state.selected.stat})||{},rootType=String(rootItem.type||"").toLowerCase();if(rootType==="t"||rootType==="table"||/\.px$/i.test(state.selected.stat)||(state.pxPreset==="swiss"&&/^px-x-/i.test(state.selected.stat))){await pxRecursiveLoadTable({id:state.selected.stat,tableId:state.selected.stat,type:"t",label:rootItem.label,path:[state.selected.stat]})}else await pxRecursiveSelectRoot(state.selected.stat)}
   else if(state.pxPreset==="eustat"){
  state.selected.concept="";state.selected.cross="";state.selected.node="";state.selected.table="";
  ["concept","cross","node","table","geo"].forEach(resetSelect);
@@ -2027,7 +2027,7 @@ function pxRecursiveLevelLabel(index,list){
 }
 
 function pxRecursiveTableItems(list){
- return (list||[]).filter(function(x){return x&&((String(x.type||"").toLowerCase()==="table")||String(x.type||"").toLowerCase()==="t"||x.tableId||/\\.px$/i.test(String(x.id||"")))});
+ return (list||[]).filter(function(x){return x&&((String(x.type||"").toLowerCase()==="table")||String(x.type||"").toLowerCase()==="t"||x.tableId||/\.px$/i.test(String(x.id||""))||(state.pxPreset==="swiss"&&/^px-x-/i.test(String(x.id||"")))});
 }
 
 function pxPlainText(s){
@@ -2045,7 +2045,7 @@ async function pxRecursiveChildren(path){
   var id=String(f(x,"id","code","dbid","path")||"").trim();
   if(!id)return;
   var type=String(f(x,"type","class")||"folder").trim().toLowerCase();
-  items.push({id:id,label:pxPlainText(f(x,"text","label","name","title")||id),type:type,path:(path||[]).concat([id]),tableId:type==="t"||type==="table"||/\.px$/i.test(id)?id:""});
+  items.push({id:id,label:pxPlainText(f(x,"text","label","name","title")||id),type:type,path:(path||[]).concat([id]),tableId:type==="t"||type==="table"||/\.px$/i.test(id)||(state.pxPreset==="swiss"&&/^px-x-/i.test(id))?id:""});
  });
  return items;
 }
@@ -2077,7 +2077,7 @@ async function pxRecursiveLoadTable(item){
  status("Carregant taula i categories…");
  var path=(item&&item.path||[]).slice(),tableId=String(item&&item.tableId||path[path.length-1]||"").trim(),urls=[];
  if(state.pxPreset==="finland")urls=finlandTableUrls(path);
- else urls=[pxUrl(path)];
+ else{urls=[pxUrl(path)];if(state.pxPreset==="swiss"&&path.length&&!/\.px$/i.test(path[path.length-1])){var swissPxPath=path.slice();swissPxPath[swissPxPath.length-1]+=".px";urls.push(pxUrl(swissPxPath))}}
  var raw=null,url="",lastErr=null;
  for(var i=0;i<urls.length&&!raw;i++){
   try{var candidate=await fetchJson(urls[i]);if(isPxMetadata(candidate)){raw=candidate;url=urls[i]}else lastErr=new Error("La resposta no és metadades PxWeb.")}
@@ -2422,7 +2422,7 @@ async function pxFlatSelectTable(tableId){
  $("query").disabled=false;
 }
 
-function pxTable(x){return/^(t|table)$/i.test(x&&x.type)||/\.px$/i.test(x&&x.id||"")||/_pxt_/i.test(x&&x.id||"")}
+function pxTable(x){return/^(t|table)$/i.test(x&&x.type)||/\.px$/i.test(x&&x.id||"")||/_pxt_/i.test(x&&x.id||"")||(state.pxPreset==="swiss"&&/^px-x-/i.test(x&&x.id||""))}
 
 async function pxMetadata(){
  var raw,ds;
