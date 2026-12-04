@@ -24,8 +24,10 @@ async function fetchIneJsonProxy(url){
  var proxies=[
   "https://cors.tools/proxy?url="+encodeURIComponent(url),
   "https://api.allorigins.win/raw?url="+encodeURIComponent(url),
+  "https://api.allorigins.win/get?url="+encodeURIComponent(url),
   "https://corsproxy.io/?url="+encodeURIComponent(url),
-  "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url)
+  "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(url),
+  "https://cors.isomorphic-git.org/"+url
  ],lastError=null;
  for(var i=0;i<proxies.length;i++){
   try{
@@ -33,7 +35,11 @@ async function fetchIneJsonProxy(url){
    if(!response.ok){lastError=new Error("HTTP "+response.status);continue}
    var body=String(await response.clone().text()||"").replace(/^\uFEFF/,"").trim();
    if(!body){lastError=new Error("Resposta buida del proxy");continue}
-   try{JSON.parse(body);return response}catch(_){lastError=new Error("El proxy no ha retornat JSON vàlid")}
+   try{
+    var parsed=JSON.parse(body),payload=parsed&&typeof parsed.contents==="string"?JSON.parse(String(parsed.contents).replace(/^\uFEFF/,"").trim()):parsed;
+    if(payload&&(payload.class==="error"||payload.error||payload.errors)){lastError=new Error(String(payload.label||payload.message||payload.detail||payload.error||"L'API ha retornat un error"));continue}
+    return response;
+   }catch(_){lastError=new Error("El proxy no ha retornat JSON vàlid")}
   }catch(error){lastError=error}
  }
  throw lastError||new Error("No hi ha cap proxy disponible");
@@ -6271,6 +6277,29 @@ function vizGeoLevel(geoDim){
  return "com";
 }
 
+var VIZ_INE_CCAA_CODES={"andalucia":"01","aragon":"02","principado de asturias":"03","asturias":"03","asturias principado de":"03","illes balears":"04","balears illes":"04","islas baleares":"04","canarias":"05","cantabria":"06","castilla y leon":"07","castilla la mancha":"08","cataluna":"09","comunidad valenciana":"10","comunitat valenciana":"10","extremadura":"11","galicia":"12","comunidad de madrid":"13","madrid comunidad de":"13","region de murcia":"14","murcia region de":"14","comunidad foral de navarra":"15","navarra":"15","navarra comunidad foral de":"15","pais vasco":"16","la rioja":"17","rioja la":"17","ceuta":"18","melilla":"19"};
+var VIZ_INE_PROVINCE_NAMES=new Set(("alava|araba|albacete|alicante|alacant|almeria|asturias|avila|badajoz|illes balears|baleares|barcelona|burgos|caceres|cadiz|cantabria|castellon|castello|ceuta|ciudad real|cordoba|a coruna|coruna|cuenca|girona|gerona|granada|guadalajara|guipuzcoa|gipuzkoa|huelva|huesca|jaen|leon|lleida|lerida|lugo|madrid|malaga|melilla|murcia|navarra|ourense|orense|palencia|las palmas|pontevedra|la rioja|salamanca|santa cruz de tenerife|segovia|sevilla|soria|tarragona|teruel|toledo|valencia|valladolid|vizcaya|bizkaia|zamora|zaragoza").split("|"));
+function vizIneGeoCategoryLevel(category,geoDim){
+ var code=String(category&&category.code||"").trim().toUpperCase(),label=vizNorm(category&&category.label||"").replace(/^\d{1,2}\s*[-.:]?\s*/,"").replace(/[.,]/g," ").replace(/[-–]/g," ").replace(/\s+/g," ").trim();
+ if(/^(?:CCAA|AUTONOMIA|NUTS2)[:_]/.test(code))return"spainnuts2";
+ if(/^(?:PROV|PROVINCIA|NUTS3)[:_]/.test(code))return"spainnuts3";
+ if(VIZ_INE_CCAA_CODES[label]||/^comunidad autonoma de |^ciudad autonoma de /.test(label)){
+  var numericCode=code.replace(/\D/g,"");
+  if(!numericCode||!VIZ_INE_CCAA_CODES[label]||numericCode.slice(-2)===VIZ_INE_CCAA_CODES[label])return"spainnuts2";
+  if(VIZ_INE_PROVINCE_NAMES.has(label))return"spainnuts3";
+  return"spainnuts2";
+ }
+ if(VIZ_INE_PROVINCE_NAMES.has(label)||/^provincia de /.test(label))return"spainnuts3";
+ return null;
+}
+function vizIneGeoLevels(geoDim){
+ if(state.provider!=="ine"||!geoDim)return[];
+ var cats=vizCats(geoDim),ccaa=0,provinces=0;
+ cats.forEach(function(c){var level=vizIneGeoCategoryLevel(c,geoDim);if(level==="spainnuts2")ccaa++;else if(level==="spainnuts3")provinces++});
+ if(ccaa>=10&&provinces>=35)return["spainnuts3","spainnuts2"];
+ return[];
+}
+
 function vizGeoId(level,code,label){
  var c=String(code==null?"":code).trim();
  if(level==="spainnuts2"||level==="spainnuts3"){
@@ -6444,7 +6473,9 @@ function vizBuildComarcaShare(ds,opts){
  var metricDims=vizMetricDims(det);
  var fixedDims=vizFixedDims(det);
  // La geografia és opcional: només el mapa necessita una dimensió territorial.
- var geoLevel=hasGeo?(det.geoLevel||vizGeoLevel(det.geoDim)||"com"):"";
+ var geoLevels=hasGeo?vizIneGeoLevels(det.geoDim):[],
+     detectedGeoLevel=hasGeo?(det.geoLevel||vizGeoLevel(det.geoDim)||"com"):"",
+     geoLevel=geoLevels.length?(geoLevels.indexOf(opts.geoLevel)>=0?opts.geoLevel:(geoLevels.indexOf(detectedGeoLevel)>=0?detectedGeoLevel:geoLevels[0])):detectedGeoLevel;
  if(!metricDims.length&&!fixedDims.length)return {error:"No s'han trobat dimensions de mètrica a la taula."};
 
  var periods=vizAllPeriods(det);
@@ -6500,8 +6531,8 @@ function vizBuildComarcaShare(ds,opts){
    unitLabel:unit==="permil"?"Tant per mil (‰)":(unit==="units"?"Unitats":"Tant per cent (%)"),
    isPercent:false,
    mapData:[],rankData:[],data:[],
-   geoDim:det.geoDim,geoLevel:geoLevel,
-   supportsMap:vizSupportsMap(geoLevel),
+   geoDim:det.geoDim,geoLevel:geoLevel,geoLevels:geoLevels,
+   supportsMap:vizSupportsMap(geoLevel)||geoLevels.length>1,
    timeDim:det.timeDim,skipped:0,n:0
   };
  }
@@ -6527,6 +6558,7 @@ function vizBuildComarcaShare(ds,opts){
   var gLab=hasGeo?String(g.label!=null?g.label:gCode):(provider()&&provider().label||"Total");
   var isCat=state.provider==="idescat"&&(!hasGeo||/catalunya|cataluna/i.test(gLab)||String(gCode).toUpperCase()==="TOTAL"||String(gCode).toUpperCase()==="CAT"),
       isSpain=state.provider==="ine"&&(/espa(?:n|ñ)a|total nacional/i.test(gLab)||/^0{1,2}$/.test(gCode));
+  if(geoLevels.length>1&&!isSpain&&vizIneGeoCategoryLevel(g,det.geoDim)!==geoLevel)return;
   var isNoRes=hasGeo&&(/no resident/i.test(gLab)||String(gCode)==="99");
   if(isNoRes)return;
   var isReference=isCat||isSpain,
@@ -6563,7 +6595,7 @@ function vizBuildComarcaShare(ds,opts){
  var metricTitle=metricDims.length
   ?vizMetricTitle(metricDims,numFilters,useDen?denFilters:null,unit)
   :fixedDims.map(function(f){return String(f.label||f.id)+": "+String(f.catLabel||f.code)}).join(", ");
- var supportsMap=vizSupportsMap(geoLevel);
+ var supportsMap=vizSupportsMap(geoLevel)||geoLevels.length>1;
  return {
   mapData:mapData,
   rankData:rankData,
@@ -6586,6 +6618,7 @@ function vizBuildComarcaShare(ds,opts){
   referenceLabel:(rankData.find(function(row){return row.isRef})||{}).label||"",
   geoDim:det.geoDim,
   geoLevel:geoLevel,
+  geoLevels:geoLevels,
   supportsMap:supportsMap,
   timeDim:det.timeDim,
   skipped:skipped,
@@ -6933,7 +6966,7 @@ async function renderVizPanel(){
  }
 
  function readControls(){
-  var typeEl=$("vizType"),perEl=$("vizPeriod"),unitEl=$("vizUnit"),palEl=$("vizPalette");
+  var typeEl=$("vizType"),perEl=$("vizPeriod"),unitEl=$("vizUnit"),palEl=$("vizPalette"),geoLevelEl=$("vizGeoLevel");
   var numFilters={},denFilters={};
   var metricDims=(state.viz&&state.viz._metricDims)||[];
   metricDims.forEach(function(d){
@@ -6943,6 +6976,7 @@ async function renderVizPanel(){
   });
   return {
    type:typeEl&&typeEl.value?typeEl.value:(state.viz.type||"cmap"),
+   geoLevel:geoLevelEl&&geoLevelEl.value?geoLevelEl.value:state.viz.geoLevel,
    periodCode:perEl?perEl.value:state.viz.periodCode,
    palette:palEl&&palEl.value?palEl.value:(state.viz.palette||"blues"),
    unit:unitEl&&unitEl.value?unitEl.value:(state.viz.unit||"percent"),
@@ -6965,6 +6999,7 @@ async function renderVizPanel(){
   var unitFactor=hasMetric?(unit==="permil"?1000:(unit==="percent"?100:1)):1;
   return {
    periodCode:state.viz.periodCode,
+   geoLevel:state.viz.geoLevel,
    numFilters:state.viz.numFilters||{},
    denFilters:state.viz.denFilters||{},
    useDen:hasMetricInfo?hasMetric:(state.viz.useDen!==false),
@@ -7024,6 +7059,10 @@ async function renderVizPanel(){
    denBlock+='<label>'+esc(d.label||d.id)+'<select id="vizDen_'+esc(d.id)+'">'+optsD+'</select></label>';
   });
   var typeOpts='';
+   var geoLevelOpts=(built.geoLevels||[]).map(function(level){
+    var labels={spainnuts2:"Comunitats autònomes",spainnuts3:"Províncies"};
+    return '<option value="'+level+'"'+(level===built.geoLevel?' selected':'')+'>'+labels[level]+'</option>';
+   }).join("");
    var vizGeoCats=built.geoDim&&Array.isArray(built.geoDim.categories)?built.geoDim.categories:[];
    var vizMapHasMultipleGeo=vizGeoCats.filter(function(g){return !vizIsExcludedGeo(g.label,g.code)}).length>1;
    if(built.supportsMap!==false&&vizMapHasMultipleGeo&&(built.geoLevel==="com"||built.geoLevel==="mun"||built.geoLevel==="prov"||built.geoLevel==="at"||built.supportsMap)){
@@ -7039,6 +7078,7 @@ async function renderVizPanel(){
    if(type==="line"&&((built.mapData||[]).length>10 || (built.periods||[]).length<=1))type="rank";
    controls.innerHTML=
    '<label>Tipus<select id="vizType">'+typeOpts+'</select></label>'+
+   (geoLevelOpts?'<label>Nivell territorial<select id="vizGeoLevel">'+geoLevelOpts+'</select></label>':'')+
    '<label>Període<select id="vizPeriod">'+perOpts+'</select></label>'+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Numerador</span><div class="viz-metric-rows">'+numBlock+'</div></div>':'')+
    (hasMetric?'<div class="viz-metric-group"><span class="viz-metric-h">Denominador</span><div class="viz-metric-rows" id="vizDenRows">'+denBlock+'</div></div>':'')+
@@ -7461,6 +7501,7 @@ function drawLineHtml(builtObj,palette){
  function redraw(){
   var ctrl=readControls();
   state.viz.type=ctrl.type;
+  state.viz.geoLevel=ctrl.geoLevel;
   state.viz.periodCode=ctrl.periodCode;
   state.viz.palette=ctrl.palette;
   state.viz.unit=ctrl.unit;
@@ -7477,6 +7518,7 @@ function drawLineHtml(builtObj,palette){
 
   built=vizBuildComarcaShare(state.lastData,{
    periodCode:ctrl.periodCode,
+   geoLevel:ctrl.geoLevel,
    numFilters:ctrl.numFilters,
    denFilters:ctrl.denFilters,
    useDen:ctrl.useDen,
@@ -7673,6 +7715,8 @@ function drawLineHtml(builtObj,palette){
    state.viz.type=typeEl.value;
    renderVizPanel();
   };
+  var geoLevelEl=$("vizGeoLevel");
+  if(geoLevelEl)geoLevelEl.onchange=function(){state.viz.geoLevel=geoLevelEl.value;renderVizPanel()};
   ["vizPeriod","vizUnit"].forEach(function(id){
    var el=$(id);if(el)el.onchange=function(){redraw()};
   });
