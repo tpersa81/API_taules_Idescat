@@ -3318,6 +3318,9 @@ async function ineLoadBaseLevel(pageUrl){
   if(path.indexOf("/inebase/")>=0||path.indexOf("/dynt3/")>=0||path.indexOf("/dyngs/inebase/")>=0){
    // Node actual
    if(capsel&&currentCapsel&&capsel===currentCapsel)return null;
+   // INEbase també inclou al menú lateral l'enllaç al pare de la pàgina.
+   // No s'ha de tornar a navegar cap amunt com si fos un fill.
+   if(capsel&&currentPadre&&capsel===currentPadre)return null;
    if(capsel)return{id:abs,label:label||("Apartat "+capsel),type:"capsel",url:abs,capsel:capsel,padre:padre||""};
    if(padre&&padre!==currentPadre)return{id:abs,label:label||("Apartat "+padre),type:"capsel",url:abs,capsel:"",padre:padre};
    if(padre&&!capsel&&padre===currentPadre)return null;
@@ -3481,9 +3484,6 @@ async function ineLoadBaseLevel(pageUrl){
  }
  function addCapsel(info){
   if(!info||info.type!=="capsel")return;
-  // El menú lateral de INEbase repeteix els nodes germans. No els tornem a
-  // oferir com si fossin fills quan la pàgina actual no té taules visibles.
-  if(currentPadre&&info.padre&&String(info.padre)===String(currentPadre)&&info.capsel&&info.capsel!==currentCapsel)return;
   var k=info.capsel||info.url;
   if(seenC.has(k))return;seenC.add(k);
   capsels.push(info);
