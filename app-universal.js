@@ -217,7 +217,6 @@ return d}
 function a(d){if(Array.isArray(d))return d;if(d&&Array.isArray(d.data))return d.data;if(d&&Array.isArray(d.items))return d.items;if(d&&Array.isArray(d.result))return d.result;return[]}
 function f(o){for(var i=1;i<arguments.length;i++){var k=arguments[i];if(o&&o[k]!=null)return o[k]}return""}
 function fill(sel,items,ph){if(!sel)return;var old=sel.value;sel.innerHTML="";if(ph!==null)sel.append(new Option(ph||"— Selecciona —",""));(items||[]).forEach(function(x){sel.append(new Option(x.label||x.value,x.value))});if([].slice.call(sel.options).some(function(o){return o.value===old}))sel.value=old}
-function pxSetupTableSearch(){var sel=$("stat"),wrap=sel&&sel.parentElement;if(!sel||!wrap)return;var search=wrap.querySelector(".px-table-search");if(state.provider==="pxweb"&&state.pxPreset==="sistat"){if(!search){search=document.createElement("input");search.type="search";search.className="px-table-search";search.placeholder="Filtra les taules pel nom";search.setAttribute("aria-label","Filtra les taules pel nom");search.style.marginBottom="6px";wrap.insertBefore(search,sel);search.addEventListener("input",function(){var q=search.value.trim().toLocaleLowerCase(),matches=(state.stats||[]).filter(function(x){return !q||String(x.label||"").toLocaleLowerCase().indexOf(q)>=0});fill(sel,matches);sel.disabled=!matches.length})}}else if(search)search.remove()}
 async function sistatFetchMenuHtml(url){var proxies=["https://cors.tools/proxy?url="+encodeURIComponent(url),"https://api.allorigins.win/raw?url="+encodeURIComponent(url),"https://corsproxy.io/?url="+encodeURIComponent(url)],last=null;for(var i=0;i<proxies.length;i++){try{var r=await fetch(proxies[i],{cache:"no-store"});if(!r.ok){last=new Error("HTTP "+r.status);continue}var body=await r.text();try{var j=JSON.parse(body);if(typeof j.contents==="string")body=j.contents}catch(_){}if(/main-menu-link/.test(body))return body;last=new Error("No s'ha trobat el menú main-menu-link a la pàgina") }catch(e){last=e}}throw last||new Error("No s'ha pogut llegir el menú de SiStat")}
 function sistatMenuTreeFromHtml(html){var doc=new DOMParser().parseFromString(html,"text/html"),uls=Array.from(doc.querySelectorAll("ul.main-menu-ul")),seen=new Set();function parseUl(ul){var out=[];Array.from(ul.children).filter(function(x){return x.tagName==="LI"}).forEach(function(li){var link=Array.from(li.children).find(function(x){return x.tagName==="A"&&x.classList.contains("main-menu-link")});if(!link)return;var href="";try{href=new URL(link.getAttribute("href"),"https://pxweb.stat.si/SiStat/en").href}catch(_){}var label=pxPlainText(link.textContent),key=href||label;if(!label||seen.has(key))return;seen.add(key);var child=Array.from(li.children).find(function(x){return x.tagName==="UL"&&x.classList.contains("main-menu-ul")});out.push({id:href||label,label:label,href:href,children:child?parseUl(child):[]})});return out}var items=[];uls.forEach(function(ul){items=items.concat(parseUl(ul))});return items}
 function sistatMenuTable(item){var text=String(item&&item.label||"");var m=text.match(/\b(\d{6,8}S)\b/i);if(!m)m=String(item&&item.href||"").match(/\/([A-Za-z0-9_-]+\.px)(?:[?#/]|$)/i);if(!m)return null;var code=String(m[1]).replace(/\.px$/i,"");return(state.stats||[]).find(function(x){return String(x.value||"").replace(/\.px$/i,"").toLowerCase()===code.toLowerCase()})||{value:code+".px",label:text}}
@@ -773,7 +772,7 @@ state.istacThemeMap=state.istacThemeMap||new Map(); // id T010000 → nom
 async function loadStats(){
  var loadToken=state.requestToken,loadProvider=state.provider,loadPreset=state.pxPreset;
  state.swedenPath=[];state.swedenV2Table=false;state.norwayPath=[];state.norwayCatalog=[];state.norwayRootItems=[];
- setProviderUI();state.stats=[];state.selected.stat="";fill($("stat"),[]);$("stat").disabled=true;
+ document.querySelectorAll(".px-table-search").forEach(function(x){x.remove()});setProviderUI();state.stats=[];state.selected.stat="";fill($("stat"),[]);$("stat").disabled=true;
  if(state.provider==="pxweb"&&!state.pxPreset){
   status("Tria un organisme al desplegable d'Altres.");
   return;
@@ -847,7 +846,7 @@ else out=a(await fetchJson(c.base)).map(function(x){var id=String(f(x,"id","dbid
  else if(state.provider==="dst"){hideStatSelector(true);await dstSelectRoot();setProviderUI();status("")}
  else if(state.provider==="cso"){hideStatSelector(true);await csoSelectRoot();setProviderUI();status("")}
  else if(state.provider==="idescat"){hideStatSelector(false);if(typeof eurostatClearLevels==="function")eurostatClearLevels();updateIdescatLevelVisibility()}
- else if(state.pxPreset==="sistat"){hideStatSelector(true);try{await sistatMenuStart();status("")}catch(e){hideStatSelector(false);pxSetupTableSearch();status("SiStat: no s'ha pogut carregar el menú temàtic del web. Pots filtrar les taules per nom. "+(e&&e.message?e.message:String(e)),"error")}}
+ else if(state.pxPreset==="sistat"){hideStatSelector(true);try{await sistatMenuStart();status("")}catch(e){hideStatSelector(false);status("SiStat: no s'ha pogut carregar el menú temàtic del web. "+(e&&e.message?e.message:String(e)),"error")}}
  else if(state.pxPreset==="eustat"){hideStatSelector(true);recursiveProxyStart("eustat")}
  else if(state.pxPreset==="unece"){hideStatSelector(true);addUniversalRootLevel(out,"Grup temàtic",async function(v){state.selected.stat=v;await pxRecursiveSelectRoot(v)})}
  else if(state.provider!=="ine"){hideStatSelector(false)}
@@ -1321,7 +1320,7 @@ async function runQuery(){
   else if(state.provider==="dst"){var dq=await dstQuery(selectedFilters());ds=dq.data;state.lastQueryUrl=dq.url}
   else if(state.provider==="cso"){var cq=await csoQuery(selectedFilters());ds=cq.data;state.lastQueryUrl=cq.url}
   else if(state.provider==="pxweb"){
-   var query={query:[],response:{format:state.pxPreset==="eustat"?"json-stat":"json-stat2"}};
+   var query={query:[],response:{format:["eustat","swiss","sistat"].indexOf(state.pxPreset)>=0?"json-stat":"json-stat2"}};
    dims(state.metadata).forEach(function(d){
     var selected=Array.from(state.filters.get(d.id)||[]),all=d.categories.map(function(c){return c.code});
     if(!selected.length)return;
@@ -2086,7 +2085,8 @@ async function pxRecursiveLoadTable(item){
  status("Carregant taula i categories…");
  var path=(item&&item.path||[]).slice(),tableId=String(item&&item.tableId||path[path.length-1]||"").trim(),urls=[];
  if(state.pxPreset==="finland")urls=finlandTableUrls(path);
- else{urls=[pxUrl(path)];if(state.pxPreset==="swiss"&&path.length&&!/\.px$/i.test(path[path.length-1])){var swissPxPath=path.slice();swissPxPath[swissPxPath.length-1]+=".px";urls.push(pxUrl(swissPxPath))}}
+ else if(state.pxPreset==="swiss"){var swissId=String(path[path.length-1]||tableId).replace(/\.px$/i,"");path=[swissId,swissId+".px"];urls=[pxUrl(path)]}
+ else urls=[pxUrl(path)];
  var raw=null,url="",lastErr=null;
  for(var i=0;i<urls.length&&!raw;i++){
   try{var candidate=await fetchJson(urls[i]);if(isPxMetadata(candidate)){raw=candidate;url=urls[i]}else lastErr=new Error("La resposta no és metadades PxWeb.")}
