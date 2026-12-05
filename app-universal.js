@@ -3349,6 +3349,7 @@ async function ineLoadBaseLevel(pageUrl){
   if(host&&host!=="www.ine.es"&&host!=="ine.es")return null;
   var tpx=u.searchParams.get("tpx"),tt=u.searchParams.get("t");
   var pxFile=u.searchParams.get("file")||"";
+  var pxPath=u.searchParams.get("path")||"";
   var capsel=u.searchParams.get("capsel")||"";
   var padre=u.searchParams.get("padre")||"";
   var typePc=u.searchParams.get("type")||"";
@@ -3356,12 +3357,10 @@ async function ineLoadBaseLevel(pageUrl){
   label=cleanLabel(label)||"";
   if(tpx&&path.indexOf("/jaxi/")>=0)return{id:String(tpx),label:label||("Taula "+tpx),type:"table",tableId:String(tpx),url:abs};
   if(tt&&path.indexOf("/jaxit3/")>=0)return{id:String(tt),label:label||("Taula "+tt),type:"table",tableId:String(tt),url:abs};
-  // Les taules històriques de PC-Axis de l'INE van directament a una fitxa
-  // JAXI amb file=NNNNN.px. No tenen identificador Tempus3; conserva l'enllaç
-  // perquè apareguin a l'arbre i es puguin obrir des de la selecció.
+  // Identificador de PC-Axis segons la API JSON de l'INE: path + file.
   if(pxFile&&/\.px$/i.test(pxFile)&&path.indexOf("/jaxi/")>=0){
-   var pxKey=pxFile.replace(/\.px$/i,"");
-   return{id:"ine-px:"+pxKey,label:label||("Taula "+pxKey),type:"external-table",tableId:pxKey,url:abs};
+   var pxKey=(String(pxPath).replace(/^\/+|\/+$/g,"")+"/"+pxFile.replace(/^\/+/,"")).replace(/^\/+|\/+$/g,"");
+   return{id:"ine-px:"+pxKey,label:label||("Taula "+pxFile),type:"pcaxis-table",tableId:pxKey,url:abs};
   }
   if(path.indexOf("/inebase/")>=0||path.indexOf("/dynt3/")>=0||path.indexOf("/dyngs/inebase/")>=0){
    // Node actual
@@ -3451,7 +3450,7 @@ async function ineLoadBaseLevel(pageUrl){
   var tables=[],rest=[];
   (list||[]).forEach(function(x){
    if(!x)return;
-  if(x.type==="table"||x.type==="external-table")tables.push(x);
+  if(x.type==="table"||x.type==="pcaxis-table")tables.push(x);
    else rest.push(x);
   });
   return{tables:tables,rest:rest};
@@ -3539,7 +3538,7 @@ async function ineLoadBaseLevel(pageUrl){
  // d'oferir com a fills del node actual si ja hi ha taules.
  var tables=[],capsels=[],seenT=new Set(),seenC=new Set();
  function addTable(info){
-  if(!info||["table","external-table"].indexOf(info.type)<0)return;
+  if(!info||["table","pcaxis-table"].indexOf(info.type)<0)return;
   var k=info.tableId||info.id;
   if(seenT.has(k))return;seenT.add(k);
   tables.push(info);
@@ -3560,7 +3559,7 @@ async function ineLoadBaseLevel(pageUrl){
  Array.from(doc.querySelectorAll('a[id^="c_"][href], a.desplegar[href], a[href*="capsel="], a[href*="padre="]')).forEach(function(aEl){
   var info=linkInfo(aEl.getAttribute("href"),aEl.textContent||"");
   if(!info)return;
-  if(info.type==="table"||info.type==="external-table")addTable(info);
+  if(info.type==="table"||info.type==="pcaxis-table")addTable(info);
   else if(info.type==="capsel")addCapsel(info);
  });
 
@@ -3833,12 +3832,9 @@ async function ineSelectLevel(index,val){
   await ineMetadata(item.tableId);
   return;
  }
- if(item.type==="external-table"){
-  state.selected.table="";state.selected.node="";state.metadata=null;
-  var link=String(item.url||"").replace(/&/g,"&amp;").replace(/\"/g,"&quot;");
-  $("tableInfo").hidden=false;
-  $("tableInfo").innerHTML="<strong>Taula:</strong> "+esc(item.label||item.tableId)+"<span class=\"path\">Taula PC-Axis històrica de l'INE</span><p><a href=\""+link+"\" target=\"_blank\" rel=\"noopener\">Obre la taula a l'INE</a></p>";
-  status("Aquesta taula PC-Axis no té metadades Tempus3 per consultar-la dins de l'app.");
+ if(item.type==="pcaxis-table"){
+  state.selected.table=item.tableId;state.selected.node=item.tableId;
+  await inePcAxisMetadata(item.tableId,item.label,item.url);
   return;
  }
 }
@@ -3904,8 +3900,42 @@ function ineNormalizeMetadataCodes(ds){
 }
 
 function ineDatosTablaUrl(tableId,query){
-  var u="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/"+encodeURIComponent(String(tableId));
+  var id=String(tableId).split("/").map(encodeURIComponent).join("/");
+  var u="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/"+id;
   return u+(query?"?"+query:"");
+}
+
+function inePcAxisMetadataFromSeries(series,tableId,label){
+ var vars=new Map();
+ (Array.isArray(series)?series:[]).forEach(function(s){
+  (Array.isArray(s&&s.MetaData)?s.MetaData:[]).forEach(function(m){
+   var name=String(m&&m.T3_Variable||"").trim(),code=String(m&&m.Codigo||"").trim(),value=String(m&&m.Nombre||code).trim();
+   if(!name||!code)return;
+   if(!vars.has(name))vars.set(name,new Map());
+   var cats=vars.get(name);if(!cats.has(code))cats.set(code,value);
+  });
+ });
+ if(!vars.size)throw new Error("L'INE no ha retornat metadades de les sèries PC-Axis.");
+ var ids=[],dimension={},size=[];
+ vars.forEach(function(cats,name,index){
+  var id="pcaxis_"+index;ids.push(id);size.push(cats.size);
+  var codes=Array.from(cats.keys()),labels={};codes.forEach(function(c){labels[c]=cats.get(c)});
+  dimension[id]={label:name,role:/sexo|sex/i.test(name)?"sex":/edad|age/i.test(name)?"age":/(comunidad|provincia|municipio|territor|geo)/i.test(name)?"geo":"",category:{index:codes,label:labels}};
+ });
+ return{class:"dataset",id:ids,size:size,label:label||String(tableId),dimension:dimension,extension:{source:"ine-pcaxis",tableId:String(tableId)}};
+}
+
+async function inePcAxisMetadata(tableId,label,tableUrl){
+ var id=String(tableId).split("/").map(encodeURIComponent).join("/");
+ var u="https://servicios.ine.es/wstempus/js/ES/SERIES_TABLA/"+id+"?tip=M";
+ var series=await fetchJson(u);
+ if(!Array.isArray(series)||!series.length)throw new Error("No s'han trobat sèries per a aquesta taula PC-Axis.");
+ state.metadata=inePcAxisMetadataFromSeries(series,tableId,label);
+ state.inePcAxis=true;
+ renderMetadata(state.metadata);
+ $("tableInfo").hidden=false;
+ $("tableInfo").innerHTML="<strong>Taula:</strong> "+esc(label||tableId)+"<span class=\"path\">Font: API JSON de l'INE · PC-Axis · "+esc(tableId)+"</span>";
+ $("query").disabled=false;
 }
 
 function ineTvCandidates(d){
@@ -3915,7 +3945,7 @@ function ineTvCandidates(d){
 
 function inePeriodCode(row,timeDim){
   if(!row) return "";
-  var y = String(row.Anyo != null ? row.Anyo : "").trim();
+  var y = String(row.Anyo != null ? row.Anyo : (row.NombrePeriodo != null ? row.NombrePeriodo : "")).trim();
   if(!y) return "";
 
   var p = "";
@@ -4068,6 +4098,7 @@ async function ineMetadata(tableId){
  var u=ineJsonStatUrl(tableId);
  var ds=await fetchJson(u);
  ds=ineNormalizeMetadataCodes(ds);
+ state.inePcAxis=false;
  state.metadata=ds;
  renderMetadata(ds);
  $("tableInfo").hidden=false;
