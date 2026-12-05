@@ -317,7 +317,7 @@ async function loadIneNavigation(){
  var categoryLists=Array.from(main.querySelectorAll("ul.categoria.secciones"));
  // El marcatge original de la pàgina pot tenir taules dins de llistes mal
  // formades; DOMParser les pot reubicar fora de .cuerpo_principal.
- var operationTables=Array.from(doc.querySelectorAll("table.inebase.columns2"));
+ var operationTables=Array.from(doc.querySelectorAll("table.inebase.colum2, table.inebase.columns2"));
  var groups=[];
  headings.forEach(function(heading,groupIndex){
   var groupLabel=clean(heading);if(!groupLabel)return;
@@ -332,7 +332,7 @@ async function loadIneNavigation(){
     operationTables.filter(function(table){return follows(title,table)&&(!nextTitle||follows(table,nextTitle))}).forEach(function(table){
      Array.from(table.querySelectorAll("a[href]")).forEach(function(aEl){
      var href="",label=clean(aEl);try{href=new URL(aEl.getAttribute("href"),url).href}catch(e){}
-     if(!href||!label||!/operacion\.htm/i.test(new URL(href).pathname)||seen.has(href))return;
+     if(!href||!label||!/\/dyngs\/INEbase\/operacion\.htm/i.test(new URL(href).pathname)||seen.has(href))return;
      seen.add(href);operations.push({id:href,label:label,type:"operation",href:href});
      });
     });
