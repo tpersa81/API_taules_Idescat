@@ -3936,9 +3936,11 @@ function inePcAxisMetadataFromSeries(series,tableId,label){
   });
  });
  if(!vars.size)throw new Error("L'INE no ha retornat metadades de les sèries PC-Axis.");
- var ids=[],dimension={},size=[];
- vars.forEach(function(cats,name,index){
-  var id="pcaxis_"+index;ids.push(id);size.push(cats.size);
+ var ids=[],dimension={},size=[],dimensionIndex=0;
+ vars.forEach(function(cats,name){
+  // El tercer argument de Map.forEach és el mateix Map, no un índex.
+  // Un comptador explícit evita que les quatre dimensions comparteixin id.
+  var id="pcaxis_"+dimensionIndex++;ids.push(id);size.push(cats.size);
   var codes=Array.from(cats.keys()),labels={};codes.forEach(function(c){labels[c]=cats.get(c)});
   dimension[id]={label:name,role:/sexo|sex/i.test(name)?"sex":/edad|age/i.test(name)?"age":/(comunidad|provincia|municipio|territor|geo)/i.test(name)?"geo":"",category:{index:codes,label:labels}};
  });
