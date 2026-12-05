@@ -3087,6 +3087,13 @@ function ineClearNavigation(){
  state.selected.concept="";state.selected.cross="";state.selected.node="";state.selected.table="";state.selected.geo="";
 }
 
+function ineClearSelectedTable(){
+ state.selected.table="";state.selected.node="";state.metadata=null;
+ if($("tableInfo")){$("tableInfo").hidden=true;$("tableInfo").innerHTML=""}
+ if($("query"))$("query").disabled=true;
+ if($("cellInfo")){$("cellInfo").hidden=true;$("cellInfo").innerHTML=""}
+}
+
 function ineNavGroups(){
  return(state.ineIoeGroups||[]).map(function(x){return{id:x.id,label:x.label,type:"group"}});
 }
@@ -3165,6 +3172,7 @@ function ineAddLevel(items,index,labelText){
  lab.appendChild(sel);box.appendChild(lab);
  state.ineItems.set("ineLevel"+index,list);
  sel.addEventListener("change",async function(){
+  ineClearSelectedTable();
   clearQueryView();
   if(!sel.value)return;
   try{await ineSelectLevel(index,sel.value)}catch(e){status("INE: "+(e&&e.message?e.message:String(e)),"error")}
@@ -3614,9 +3622,27 @@ function ineTableGroupLabel(code){
 }
 
 async function ineLoadTables(op){
- await loadIneOperations();
- var apiOp=ineFindOperation(op);
- if(!apiOp)throw new Error("INE: no s'ha pogut identificar l'operació a Tempus3.");
+ var apiOp=null,lastErr=null;
+ try{await loadIneOperations();apiOp=ineFindOperation(op)}catch(e){lastErr=e}
+ var operationInfo=apiOp||{Id:"",Codigo:"",Nombre:String(op&&(op.label||op.name)||"")};
+ if(!apiOp){
+  // Algunes operacions d'INEbase no existeixen a Tempus3. En aquest cas,
+  // naveguem les pestanyes i taules publicades directament per INEbase.
+  try{
+   var fallbackBase=ineAbsoluteUrl(op&&op.href),fallbackMenus=["resultados","ultiDatos"];
+   try{var fu=new URL(fallbackBase);operationInfo.Id=fu.searchParams.get("cid")||String(op&&op.id||"")}catch(e){}
+   for(var fi=0;fi<fallbackMenus.length;fi++){
+    try{
+     var fUrl=new URL(fallbackBase);fUrl.searchParams.set("menu",fallbackMenus[fi]);
+     var fItems=await ineLoadBaseLevel(fUrl.href);
+     if(fItems.length)return{operation:operationInfo,tree:{label:"Resultats",sections:fItems}};
+    }catch(e){lastErr=e}
+   }
+   var directItems=await ineLoadTablesFromBase(op);
+   if(directItems.length)return{operation:operationInfo,items:directItems};
+  }catch(e){lastErr=e}
+  throw new Error("INE: l'operació no consta a Tempus3 i no s'han pogut llegir les taules publicades a INEbase."+(lastErr&&lastErr.message?" "+lastErr.message:""));
+ }
 
  // Per a les operacions d'INE, Resultados d'INEbase és la font de navegació
  // estructural preferent. Si no hi ha estructura de resultats, continuem amb Tempus3.
@@ -3633,7 +3659,7 @@ async function ineLoadTables(op){
   var s=String(v==null?"":v).trim();
   if(s&&!candidates.includes(s))candidates.push(s);
  });
- var rows=[],lastErr=null;
+ var rows=[];
  for(var ci=0;ci<candidates.length;ci++){
   try{
    var d=await fetchJson("https://servicios.ine.es/wstempus/js/ES/TABLAS_OPERACION/"+encodeURIComponent(candidates[ci])+"?det=2");
