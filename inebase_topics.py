@@ -25,6 +25,16 @@ def matches(name, *terms):
     return False
 
 
+def is_temporal_label(value):
+    text = norm(value)
+    return bool(
+        re.search(r"\b(?:19|20)\d{2}\b", text)
+        or re.search(r"\b\d{1,2}[/-]\d{1,2}[/-](?:19|20)?\d{2}\b", text)
+        or re.search(r"\b(?:19|20)\d{2}[-/]\d{1,2}(?:[-/]\d{1,2})?\b", text)
+        or re.search(r"\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|trimestre|semestre|curso|edicion|avance|provisional|definitivo)\b", text)
+    )
+
+
 def topic_for(group, name, previous=""):
     group = norm(group)
     title = norm(name)
@@ -57,14 +67,9 @@ def topic_for(group, name, previous=""):
         ]
     elif group == "demografia y poblacion":
         rules = [
-            ("Migraciones", ("migracion", "inmigrante", "variaciones residenciales")),
-            ("Proyecciones de población y hogares", ("proyeccion",)),
-            ("Municipios y nomenclátor", ("nomenclator", "relacion de municipios", "alteraciones de los municipios")),
-            ("Censos de población y vivienda", ("censo", "censos", "caracteristicas esenciales")),
-            ("Hogares", ("hogares", "hogar")),
-            ("Movimiento natural y fenómenos demográficos", ("mnp:", "movimiento natural", "nacimientos", "matrimonios", "defunciones", "fecundidad", "mortalidad", "demograficos basicos", "defunciones semanales")),
-            ("Nombres y apellidos", ("apellidos", "nombres mas frecuentes")),
-            ("Población y padrón", ("poblacion", "padron", "residentes")),
+            ("Fenómenos demográficos", ("migracion", "inmigrante", "variaciones residenciales", "mnp:", "movimiento natural", "nacimientos", "matrimonios", "defunciones", "fecundidad", "mortalidad", "demograficos basicos", "defunciones semanales")),
+            ("Padrón", ("padron", "nomenclator", "relacion de municipios", "alteraciones de los municipios", "apellidos", "nombres mas frecuentes", "residentes")),
+            ("Cifras de población y Censos demográficos", ("cifra", "poblacion", "censo", "hogar", "proyeccion", "caracteristicas esenciales")),
         ]
     elif group == "economia":
         rules = [
@@ -115,13 +120,13 @@ def topic_for(group, name, previous=""):
 
     # Keep useful editorial subtopics for groups whose old labels are curated.
     previous_norm = norm(previous)
-    if previous and not re.search(r"\b(?:19|20)\d{2}\b", previous_norm) and not re.search(r"\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|trimestre|semestre|curso|edicion|avance|provisional|definitivo)\b", previous_norm):
+    if previous and not is_temporal_label(previous_norm):
         return previous
 
     return {
         "agricultura y medio ambiente": "Otras operaciones medioambientales",
         "ciencia y tecnologia": "Ciencia y tecnología",
-        "demografia y poblacion": "Población y padrón",
+        "demografia y poblacion": "Padrón",
         "economia": "Otras estadísticas económicas",
         "industria, energia y construccion": "Industria",
         "nivel y condiciones de vida (ipc)": "Condiciones de vida y hogares",
