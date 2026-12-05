@@ -3907,9 +3907,16 @@ function ineDatosTablaUrl(tableId,query){
 
 function inePcAxisMetadataFromSeries(series,tableId,label){
  var vars=new Map();
+ var tableKey=String(tableId||"").replace(/^\/+|\/+$/g,"").toLowerCase();
+ // Algunes taules antigues de l'INE no inclouen T3_Variable per a la
+ // dimensió territorial: només retornen FK_Variable, el nom i el codi.
+ // A la taula del Padró aquests valors són les comunitats/províncies.
+ var territoryFallback=/^t20\/e245\/p08\//.test(tableKey);
  (Array.isArray(series)?series:[]).forEach(function(s){
   (Array.isArray(s&&s.MetaData)?s.MetaData:[]).forEach(function(m){
-   var name=String(m&&m.T3_Variable||"").trim(),code=String(m&&m.Codigo||"").trim(),value=String(m&&m.Nombre||code).trim();
+   var name=String(m&&((m.Variable&&m.Variable.Nombre)||m.T3_Variable)||"").trim();
+   if(!name&&territoryFallback&&m&&m.FK_Variable!=null)name="Territorio";
+   var code=String(m&&m.Codigo||"").trim(),value=String(m&&m.Nombre||code).trim();
    if(!name||!code)return;
    if(!vars.has(name))vars.set(name,new Map());
    var cats=vars.get(name);if(!cats.has(code))cats.set(code,value);
