@@ -315,7 +315,9 @@ async function loadIneNavigation(){
  function follows(a,b){return !!(a&&b&&(a.compareDocumentPosition(b)&4))}
  var headings=Array.from(main.querySelectorAll("span.texto_titulo_nivel1"));
  var categoryLists=Array.from(main.querySelectorAll("ul.categoria.secciones"));
- var operationTables=Array.from(main.querySelectorAll("table.inebase.columns2"));
+ // El marcatge original de la pàgina pot tenir taules dins de llistes mal
+ // formades; DOMParser les pot reubicar fora de .cuerpo_principal.
+ var operationTables=Array.from(doc.querySelectorAll("table.inebase.columns2"));
  var groups=[];
  headings.forEach(function(heading,groupIndex){
   var groupLabel=clean(heading);if(!groupLabel)return;
