@@ -3915,8 +3915,12 @@ function inePcAxisMetadataFromSeries(series,tableId,label){
  (Array.isArray(series)?series:[]).forEach(function(s){
   (Array.isArray(s&&s.MetaData)?s.MetaData:[]).forEach(function(m){
    var name=String(m&&((m.Variable&&m.Variable.Nombre)||m.T3_Variable)||"").trim();
-   if(!name&&territoryFallback&&m&&m.FK_Variable!=null)name="Territorio";
    var code=String(m&&m.Codigo||"").trim(),value=String(m&&m.Nombre||code).trim();
+   // En algunes respostes PC-Axis, T3_Variable ve repetit com "Sexo".
+   // Per aquesta taula identifiquem també edat/nacionalitat pel contingut.
+   if(territoryFallback&&m&&m.FK_Variable!=null)name="Territorio";
+   else if(territoryFallback&&/^sexo$/i.test(name)&&/\b(?:años|edades)\b/i.test(value))name="Edad";
+   else if(territoryFallback&&/^sexo$/i.test(name)&&!/^(?:ambos sexos|hombres|mujeres)$/i.test(value))name="Españoles/Extranjeros";
    if(!name||!code)return;
    if(!vars.has(name))vars.set(name,new Map());
    var cats=vars.get(name);if(!cats.has(code))cats.set(code,value);
