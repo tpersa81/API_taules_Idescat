@@ -312,29 +312,34 @@ async function loadIneNavigation(){
  var html=await fetchText(url,{cache:"no-store"}),doc=new DOMParser().parseFromString(html,"text/html"),main=doc.querySelector("div.cuerpo_principal");
  if(!main)throw new Error("INE: no s'ha trobat el contingut de la llista d'operacions.");
  function clean(el){return String(el&&el.textContent||"").replace(/\s+/g," ").trim()}
- function ownedBy(li,el){return el.closest("li")===li}
- var rootUl=Array.from(main.children||[]).find(function(el){return el.tagName==="UL"});
- var groupLis=rootUl?Array.from(rootUl.children||[]).filter(function(el){return el.tagName==="LI"}):[];
+ function follows(a,b){return !!(a&&b&&(a.compareDocumentPosition(b)&4))}
+ var headings=Array.from(main.querySelectorAll("span.texto_titulo_nivel1"));
+ var categoryLists=Array.from(main.querySelectorAll("ul.categoria.secciones"));
+ var operationTables=Array.from(main.querySelectorAll("table.inebase.columns2"));
  var groups=[];
- groupLis.forEach(function(groupLi){
-  var heading=Array.from(groupLi.querySelectorAll("span.texto_titulo_nivel1")).find(function(el){return ownedBy(groupLi,el)});
+ headings.forEach(function(heading,groupIndex){
   var groupLabel=clean(heading);if(!groupLabel)return;
-  var topicLists=Array.from(groupLi.querySelectorAll("ul.categoria.secciones")).filter(function(ul){return ownedBy(groupLi,ul)}),topics=[];
+  var nextHeading=headings[groupIndex+1]||null;
+  var topicLists=categoryLists.filter(function(ul){return follows(heading,ul)&&(!nextHeading||follows(ul,nextHeading))}),topics=[];
   topicLists.forEach(function(topicUl){
-   Array.from(topicUl.children||[]).filter(function(el){return el.tagName==="LI"}).forEach(function(topicLi){
-    var title=Array.from(topicLi.querySelectorAll("span.title")).find(function(el){return ownedBy(topicLi,el)}),topicLabel=clean(title);if(!topicLabel)return;
+   var titles=Array.from(topicUl.querySelectorAll("span.title"));
+   titles.forEach(function(title,topicIndex){
+    var topicLabel=clean(title);if(!topicLabel)return;
+    var nextTitle=titles[topicIndex+1]||null;
     var operations=[],seen=new Set();
-    Array.from(topicLi.querySelectorAll("table.inebase.columns2 a[href]")).forEach(function(aEl){
+    operationTables.filter(function(table){return follows(title,table)&&(!nextTitle||follows(table,nextTitle))}).forEach(function(table){
+     Array.from(table.querySelectorAll("a[href]")).forEach(function(aEl){
      var href="",label=clean(aEl);try{href=new URL(aEl.getAttribute("href"),url).href}catch(e){}
-     if(!href||!label||!/\/INEbase\/operacion\.htm/i.test(new URL(href).pathname)||seen.has(href))return;
+     if(!href||!label||!/operacion\.htm/i.test(new URL(href).pathname)||seen.has(href))return;
      seen.add(href);operations.push({id:href,label:label,type:"operation",href:href});
+     });
     });
     if(operations.length)topics.push({id:topicLabel,label:topicLabel,type:"topic",children:operations});
    });
   });
   if(topics.length)groups.push({id:groupLabel,label:groupLabel,type:"group",children:topics});
  });
- if(!groups.length)throw new Error("INE: no s'han trobat àmbits ni temes dins de listaoperaciones.htm.");
+ if(!groups.length)throw new Error("INE: no s'han trobat àmbits amb operacions dins de listaoperaciones.htm (àmbits: "+headings.length+", llistes de temes: "+categoryLists.length+", taules d'operacions: "+operationTables.length+").");
  groups.sort(function(a,b){return a.label.localeCompare(b.label,"es",{sensitivity:"base",numeric:true})});
  state.ineIoeGroups=groups;state.ineNavLoaded=true;
 }
