@@ -3921,7 +3921,9 @@ function inePcAxisMetadataFromSeries(series,tableId,label){
  var territoryFallback=/^t20\/e245\/p08\//.test(tableKey);
  (Array.isArray(series)?series:[]).forEach(function(s){
   (Array.isArray(s&&s.MetaData)?s.MetaData:[]).forEach(function(m){
-   var name=String(m&&((m.Variable&&m.Variable.Nombre)||m.T3_Variable)||"").trim();
+   // T3_Variable és el nom específic de la dimensió a PC-Axis. Variable.Nombre
+   // pot contenir una etiqueta genèrica (p. ex. "Sexo") repetida a totes.
+   var name=String(m&&(m.T3_Variable||(m.Variable&&m.Variable.Nombre))||"").trim();
    var code=String(m&&m.Codigo||"").trim(),value=String(m&&m.Nombre||code).trim();
    // En algunes respostes PC-Axis, T3_Variable ve repetit com "Sexo".
    // Per aquesta taula identifiquem també edat/nacionalitat pel contingut.
