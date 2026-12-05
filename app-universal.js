@@ -307,22 +307,37 @@ async function fetchText(url,opt){
  throw new Error("No s'ha pogut carregar la pàgina. "+(last&&last.message||"Failed to fetch")+" · "+url);
 }
 async function loadIneNavigation(){
- if(state.ineNavLoaded&&Array.isArray(state.ineNav)&&state.ineNav.length)return;
- var d=null;
- try{
-  var r=await fetch("data/inebase-navigation.json",{cache:"no-store"});
-  if(r.ok)d=await r.json();
- }catch(e){}
- if(!Array.isArray(d)||!d.length)throw new Error("No s'ha pogut carregar la navegació d'INEbase.");
- state.ineNav=d.map(function(x){
-  return{
-   name:String(x.name||"").trim(),
-   href:String(x.href||"").trim(),
-   group:String(x.group||"").trim(),
-   topic:String(x.topic||"").trim()
-  };
- }).filter(function(x){return x.name&&x.href&&x.group&&x.topic});
- state.ineNavLoaded=true;
+ if(state.ineNavLoaded&&Array.isArray(state.ineIoeGroups)&&state.ineIoeGroups.length)return;
+ var url="https://www.ine.es/dyngs/IOE/consulta.htm?def=sector";
+ var html=await fetchText(url,{cache:"no-store"}),doc=new DOMParser().parseFromString(html,"text/html"),tree=doc.querySelector("#Arbol");
+ if(!tree)throw new Error("INE: no s'ha trobat l'arbre temàtic de l'IOE.");
+ function directLists(el){return Array.from(el.querySelectorAll("ul")).filter(function(x){return x.closest("li")===el})}
+ function parseLi(li){
+  var childLists=directLists(li),childNodes=[];
+  childLists.forEach(function(ul){Array.from(ul.children||[]).forEach(function(ch){if(ch.tagName==="LI")childNodes.push(parseLi(ch))})});
+  var aEl=Array.from(li.children||[]).find(function(ch){return ch.tagName==="A"&&ch.getAttribute("href")})||li.querySelector(":scope > a[href]");
+  var clone=li.cloneNode(true);Array.from(clone.querySelectorAll("ul")).forEach(function(ul){ul.remove()});
+  var label=String((aEl&&aEl.textContent)||clone.textContent||"").replace(/\s+/g," ").trim();
+  var href="";if(aEl){try{href=new URL(aEl.getAttribute("href"),url).href}catch(e){}}
+  return{label:label,href:href,children:childNodes};
+ }
+ var roots=[];
+ var rootLists=Array.from(tree.querySelectorAll("ul")).filter(function(ul){return !ul.parentElement.closest("ul")});
+ rootLists.forEach(function(ul){Array.from(ul.children||[]).forEach(function(li){if(li.tagName==="LI")roots.push(parseLi(li))})});
+ if(!roots.length)Array.from(tree.children||[]).forEach(function(el){if(el.tagName==="LI")roots.push(parseLi(el))});
+ // Algunes versions de l'IOE embolcallen els grups en una llista addicional.
+ while(roots.length===1&&!roots[0].href&&roots[0].children.length)roots=roots[0].children;
+ var groups=roots.filter(function(x){return x.label&&x.children.length}).map(function(group){
+  group.type="group";group.id=group.label;
+  group.children=group.children.filter(function(topic){return topic.label}).map(function(topic){
+   topic.type="topic";topic.id=topic.label;
+   topic.children=topic.children.filter(function(item){return item.label&&item.href}).map(function(item){item.type="ioe-list";item.id=item.href;item.url=item.href;return item});
+   return topic;
+  });
+  return group;
+ });
+ if(!groups.length)throw new Error("INE: l'arbre temàtic de l'IOE no conté àmbits navegables.");
+ state.ineIoeGroups=groups;state.ineNavLoaded=true;
 }
 
 function tDocTitle(doc,capsel){
@@ -3067,26 +3082,40 @@ function ineClearNavigation(){
 }
 
 function ineNavGroups(){
- var seen=new Set(),out=[];
- (state.ineNav||[]).forEach(function(x){if(!seen.has(x.group)){seen.add(x.group);out.push({id:x.group,label:x.group,type:"group"})}});
- return out;
+ return(state.ineIoeGroups||[]).map(function(x){return{id:x.id,label:x.label,type:"group"}});
 }
 
 function ineNavTopics(group){
- var seen=new Set(),out=[];
- (state.ineNav||[]).filter(function(x){return x.group===group}).forEach(function(x){
-  if(!seen.has(x.topic)){seen.add(x.topic);out.push({id:x.topic,label:x.topic,type:"topic"})}
- });
- return out;
+ var selected=(state.ineIoeGroups||[]).find(function(x){return x.id===group});
+ return(selected&&selected.children||[]).map(function(x){return{id:x.id,label:x.label,type:"topic",children:x.children||[]}});
 }
 
 function ineNavOperations(group,topic){
- var seen=new Set(),out=[];
- (state.ineNav||[]).filter(function(x){return x.group===group&&x.topic===topic}).forEach(function(x){
-  var id=x.name;
-  if(!seen.has(id)){seen.add(id);out.push({id:id,label:id,type:"operation",href:x.href})}
+ var selected=ineNavTopics(group).find(function(x){return x.id===topic});
+ if(!selected)return[];
+ if(selected.children&&selected.children.length)return selected.children.slice();
+ return selected.href?[{id:selected.href,label:selected.label,type:"ioe-list",url:selected.href,href:selected.href}]:[];
+}
+
+async function ineLoadIoeOperations(item){
+ var url=ineAbsoluteUrl(item&&item.url||item&&item.href);if(!url)throw new Error("INE: l'enllaç del tema no és vàlid.");
+ var html=await fetchText(url,{cache:"no-store"}),doc=new DOMParser().parseFromString(html,"text/html"),out=[],seen=new Set();
+ Array.from(doc.querySelectorAll('#Resultados a[href], #resultado a[href], a[href*="/dyngs/IOE/operacion.htm"], a[href*="operacion.htm?id="]')).forEach(function(aEl){
+  var href="",label=String(aEl.textContent||"").replace(/\s+/g," ").trim();
+  try{href=new URL(aEl.getAttribute("href"),url).href}catch(e){}
+  if(!href||!label||!/\/dyngs\/IOE\/operacion\.htm/i.test(new URL(href).pathname)||seen.has(href))return;
+  seen.add(href);out.push({id:href,label:label.replace(/^\d+\s+/,""),type:"ioe-operation",href:href});
  });
+ out.sort(function(a,b){return a.label.localeCompare(b.label,"es",{numeric:true})});
+ if(!out.length)throw new Error("INE: no s'han trobat fitxes d'estadístiques dins d'aquest tema.");
  return out;
+}
+
+async function ineLoadIoeDataUrl(item){
+ var ficha=ineAbsoluteUrl(item&&item.href);if(!ficha)throw new Error("INE: la fitxa de l'estadística no té URL.");
+ var html=await fetchText(ficha,{cache:"no-store"}),doc=new DOMParser().parseFromString(html,"text/html"),link=doc.querySelector('a[name="enlaceDatos"][href]');
+ if(!link)throw new Error("INE: la fitxa no conté l'enllaç de dades (enlaceDatos).");
+ try{return new URL(link.getAttribute("href"),ficha).href}catch(e){throw new Error("INE: l'enllaç de dades de la fitxa no és vàlid.")}
 }
 
 async function ineExplainCapselItems(items){
@@ -3688,7 +3717,7 @@ async function ineLoadTables(op){
 }catch(e){lastErr=e;}
 }
 
-function ineLevelLabel(index){return index===0?"Grup temàtic":index===1?"Tema":index===2?"Operació estadística":"Nivell "+(index-2)}
+function ineLevelLabel(index){return index===0?"Àmbit temàtic":index===1?"Tema":index===2?"Llista d'estadístiques":index===3?"Estadística":"Nivell "+(index-2)}
 
 function ineNavigationItemKey(item){
  if(!item)return"";
@@ -3719,18 +3748,22 @@ async function ineSelectLevel(index,val){
   var topics=await ineExplainCapselItems(ineNavTopics(item.id));ineAddLevel(topics,1,ineLevelLabel(1));return;
  }
  if(index===1){
-  var group=state.inePath[0],ops=await ineExplainCapselItems(ineNavOperations(group,item.id));ineAddLevel(ops,2,ineLevelLabel(2));return;
+  var group=state.inePath[0],lists=ineNavOperations(group,item.id);ineAddLevel(lists,2,ineLevelLabel(2));return;
  }
  if(index===2){
-  status("Consultant l'INE…");
-  var op=item,match=await ineLoadTables(op);
+  status("Consultant l'inventari de l'INE…");
+  var operations=await ineLoadIoeOperations(item);ineAddLevel(operations,3,ineLevelLabel(3));status("");return;
+ }
+ if(index===3&&item.type==="ioe-operation"){
+  status("Consultant la fitxa de l'estadística…");
+  var dataUrl=await ineLoadIoeDataUrl(item),op={id:item.id,name:item.label,label:item.label,href:dataUrl},match=await ineLoadTables(op);
   state.selected.stat=String(match.operation.Id||match.operation.Codigo||"");
-  state.inePath[2]=op.id;
+  state.inePath[3]=item.id;
   state.selected.node="";state.selected.table="";state.metadata=null;state.filters.clear();
   $("filters").innerHTML="";$("query").disabled=true;$("tableInfo").hidden=true;
-  if(match.tree)ineAddLevel(match.tree.sections,3,match.tree.label||"Resultats");
-  else if(match.tableGroups&&match.tableGroups.length>1)ineAddLevel(match.tableGroups,3,"Tipus de taula");
-  else ineAddLevel(match.items,3,"Taula");
+  if(match.tree)ineAddLevel(match.tree.sections,4,match.tree.label||"Resultats");
+  else if(match.tableGroups&&match.tableGroups.length>1)ineAddLevel(match.tableGroups,4,"Tipus de taula");
+  else ineAddLevel(match.items,4,"Taula");
   status("");
   return;
  }
