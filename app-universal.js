@@ -3348,6 +3348,7 @@ async function ineLoadBaseLevel(pageUrl){
   // enllaços relatius sense host: OK; host estranger: no
   if(host&&host!=="www.ine.es"&&host!=="ine.es")return null;
   var tpx=u.searchParams.get("tpx"),tt=u.searchParams.get("t");
+  var pxFile=u.searchParams.get("file")||"";
   var capsel=u.searchParams.get("capsel")||"";
   var padre=u.searchParams.get("padre")||"";
   var typePc=u.searchParams.get("type")||"";
@@ -3355,6 +3356,13 @@ async function ineLoadBaseLevel(pageUrl){
   label=cleanLabel(label)||"";
   if(tpx&&path.indexOf("/jaxi/")>=0)return{id:String(tpx),label:label||("Taula "+tpx),type:"table",tableId:String(tpx),url:abs};
   if(tt&&path.indexOf("/jaxit3/")>=0)return{id:String(tt),label:label||("Taula "+tt),type:"table",tableId:String(tt),url:abs};
+  // Les taules històriques de PC-Axis de l'INE van directament a una fitxa
+  // JAXI amb file=NNNNN.px. No tenen identificador Tempus3; conserva l'enllaç
+  // perquè apareguin a l'arbre i es puguin obrir des de la selecció.
+  if(pxFile&&/\.px$/i.test(pxFile)&&path.indexOf("/jaxi/")>=0){
+   var pxKey=pxFile.replace(/\.px$/i,"");
+   return{id:"ine-px:"+pxKey,label:label||("Taula "+pxKey),type:"external-table",tableId:pxKey,url:abs};
+  }
   if(path.indexOf("/inebase/")>=0||path.indexOf("/dynt3/")>=0||path.indexOf("/dyngs/inebase/")>=0){
    // Node actual
    if(capsel&&currentCapsel&&capsel===currentCapsel)return null;
@@ -3443,7 +3451,7 @@ async function ineLoadBaseLevel(pageUrl){
   var tables=[],rest=[];
   (list||[]).forEach(function(x){
    if(!x)return;
-   if(x.type==="table")tables.push(x);
+  if(x.type==="table"||x.type==="external-table")tables.push(x);
    else rest.push(x);
   });
   return{tables:tables,rest:rest};
@@ -3531,7 +3539,7 @@ async function ineLoadBaseLevel(pageUrl){
  // d'oferir com a fills del node actual si ja hi ha taules.
  var tables=[],capsels=[],seenT=new Set(),seenC=new Set();
  function addTable(info){
-  if(!info||info.type!=="table")return;
+  if(!info||["table","external-table"].indexOf(info.type)<0)return;
   var k=info.tableId||info.id;
   if(seenT.has(k))return;seenT.add(k);
   tables.push(info);
@@ -3552,7 +3560,7 @@ async function ineLoadBaseLevel(pageUrl){
  Array.from(doc.querySelectorAll('a[id^="c_"][href], a.desplegar[href], a[href*="capsel="], a[href*="padre="]')).forEach(function(aEl){
   var info=linkInfo(aEl.getAttribute("href"),aEl.textContent||"");
   if(!info)return;
-  if(info.type==="table")addTable(info);
+  if(info.type==="table"||info.type==="external-table")addTable(info);
   else if(info.type==="capsel")addCapsel(info);
  });
 
@@ -3823,6 +3831,14 @@ async function ineSelectLevel(index,val){
   state.selected.table=item.tableId;
   state.selected.node=item.tableId;
   await ineMetadata(item.tableId);
+  return;
+ }
+ if(item.type==="external-table"){
+  state.selected.table="";state.selected.node="";state.metadata=null;
+  var link=String(item.url||"").replace(/&/g,"&amp;").replace(/\"/g,"&quot;");
+  $("tableInfo").hidden=false;
+  $("tableInfo").innerHTML="<strong>Taula:</strong> "+esc(item.label||item.tableId)+"<span class=\"path\">Taula PC-Axis històrica de l'INE</span><p><a href=\""+link+"\" target=\"_blank\" rel=\"noopener\">Obre la taula a l'INE</a></p>";
+  status("Aquesta taula PC-Axis no té metadades Tempus3 per consultar-la dins de l'app.");
   return;
  }
 }
