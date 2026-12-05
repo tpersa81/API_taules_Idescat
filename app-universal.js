@@ -315,11 +315,17 @@ async function loadIneNavigation(){
  function parseLi(li){
   var childLists=directLists(li),childNodes=[];
   childLists.forEach(function(ul){Array.from(ul.children||[]).forEach(function(ch){if(ch.tagName==="LI")childNodes.push(parseLi(ch))})});
-  var aEl=Array.from(li.children||[]).find(function(ch){return ch.tagName==="A"&&ch.getAttribute("href")})||li.querySelector(":scope > a[href]");
+  var aEl=Array.from(li.querySelectorAll("a[href]")).find(function(anchor){return anchor.closest("li")===li})||null;
   var clone=li.cloneNode(true);Array.from(clone.querySelectorAll("ul")).forEach(function(ul){ul.remove()});
   var label=String((aEl&&aEl.textContent)||clone.textContent||"").replace(/\s+/g," ").trim();
   var href="";if(aEl){try{href=new URL(aEl.getAttribute("href"),url).href}catch(e){}}
   return{label:label,href:href,children:childNodes};
+ }
+ function collectIoeLists(node,out){
+  if(node&&node.href){
+   try{var u=new URL(node.href);if(/\/dyngs\/IOE\/listadoIoeActual\.htm$/i.test(u.pathname)&&u.searchParams.get("id")){out.push({id:node.href,label:node.label,type:"ioe-list",url:node.href,href:node.href});return}}catch(e){}
+  }
+  (node&&node.children||[]).forEach(function(child){collectIoeLists(child,out)});
  }
  var roots=[];
  var rootLists=Array.from(tree.querySelectorAll("ul")).filter(function(ul){return !ul.parentElement.closest("ul")});
@@ -331,12 +337,14 @@ async function loadIneNavigation(){
   group.type="group";group.id=group.label;
   group.children=group.children.filter(function(topic){return topic.label}).map(function(topic){
    topic.type="topic";topic.id=topic.label;
-   topic.children=topic.children.filter(function(item){return item.label&&item.href}).map(function(item){item.type="ioe-list";item.id=item.href;item.url=item.href;return item});
+   var lists=[];collectIoeLists(topic,lists);
+   var seenLists=new Set();topic.children=lists.filter(function(item){if(seenLists.has(item.id))return false;seenLists.add(item.id);return true});
    return topic;
   });
   return group;
  });
  if(!groups.length)throw new Error("INE: l'arbre temàtic de l'IOE no conté àmbits navegables.");
+ groups.sort(function(a,b){return a.label.localeCompare(b.label,"es",{sensitivity:"base",numeric:true})});
  state.ineIoeGroups=groups;state.ineNavLoaded=true;
 }
 
@@ -3748,7 +3756,9 @@ async function ineSelectLevel(index,val){
   var topics=await ineExplainCapselItems(ineNavTopics(item.id));ineAddLevel(topics,1,ineLevelLabel(1));return;
  }
  if(index===1){
-  var group=state.inePath[0],lists=ineNavOperations(group,item.id);ineAddLevel(lists,2,ineLevelLabel(2));return;
+  var group=state.inePath[0],lists=ineNavOperations(group,item.id);
+  if(!lists.length)throw new Error("INE: aquest tema no conté enllaços a llistes d'estadístiques dins de l'arbre de l'IOE.");
+  ineAddLevel(lists,2,ineLevelLabel(2));return;
  }
  if(index===2){
   status("Consultant l'inventari de l'INE…");
