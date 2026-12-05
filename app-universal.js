@@ -1402,6 +1402,13 @@ async function runQuery(){
    }
    state.lastQueryUrl=up
   }
+  else if(state.provider==="ine"&&state.inePcAxis){
+   // Les taules .px antigues no són conjunts DATASET JSON-stat. Llegim-les
+   // amb l'endpoint de dades PC-Axis i les metadades ja carregades per filtres.
+   var sf=selectedFilters();
+   var ir=await ineDatosTablaFiltered(state.selected.table,sf);
+   ds=ir.data;state.lastQueryUrl=ir.url;
+  }
   else {
    // Preferim JSON-stat DATASET (cub complet) + filtre al client.
    // DATOS_TABLA fragmenta l'edat (Grupos/Semiintervalos/Totales) i podia deixar trams buits.
