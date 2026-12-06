@@ -833,6 +833,7 @@ async function loadStats(){
  else if(state.provider==="nomis"){out=[]}
  else if(state.provider==="dst"){out=[]}
  else if(state.provider==="cso"){out=[]}
+ else if(state.provider==="nisra"){out=[]}
  else if(state.pxPreset==="sweden"){await loadSwedenV2Tables();var swRoot=await swedenV2Children([],null);out=swRoot.map(function(x){return{value:x.id,label:x.label}})}
  else if(state.pxPreset==="eustat"){
  var euCatalog=await fetchJson(c.base);
