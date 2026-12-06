@@ -228,7 +228,7 @@ async function sistatMenuStart(){pxRecursiveClearLevels();var themes=[[85,"Agric
 function resetSelect(id){if($(id)){$(id).innerHTML='<option value="">— Selecciona —</option>';$(id).disabled=true}}
 function busy(v){document.body.classList.toggle("busy",v)}
 function status(s,t){var msg=s==null?"":String(s);if(msg==="Cannot read properties of undefined (reading 'id')"){var st="";try{st=String(new Error().stack||"").split("\n").slice(1,7).join(" | ")}catch(_){ }msg=msg+" [DEBUG 27]"+(st?" · CAPTURAT A: "+st:"")}$("status").textContent=msg;$("status").className=t||""}
-function provider(){var p={idescat:{label:"Idescat",base:"https://api.idescat.cat/taules/v2",doc:"https://www.idescat.cat/dev/api/taules/"},pxweb:{label:"PXWeb",base:"",doc:"https://pxdata.stat.fi/api1.html"},ine:{label:"INE",base:"https://servicios.ine.es/wstempus/js",doc:"https://www.ine.es/OpenAPI/"},eurostat:{label:"Eurostat",base:"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0",doc:"https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/"},istac:{label:"Instituto Canario de Estadística (ISTAC)",base:"https://datos.canarias.es/api/estadisticas",doc:"https://www.gobiernodecanarias.org/istac/datos-abiertos/documentacion-api/"},icane:{label:"Instituto Cántabro de Estadística (ICANE)",base:"https://datos.icane.es/api/3/action",doc:"https://datos.icane.es/about"},ige:{label:"Instituto Galego de Estatística (IGE)",base:"https://www.ige.gal/igebdt/igeapi",doc:"https://www.ige.gal/web/mostrar_paxina.jsp?idioma=es&paxina=004015"},nomis:{label:"UK - Office for National Statistics (ONS)",base:"https://www.nomisweb.co.uk/api/v01",doc:"https://www.nomisweb.co.uk/api/v01/help"},dst:{label:"Statistics Denmark",base:"https://api.statbank.dk/v1",doc:"https://www.dst.dk/en/Statistik/hjaelp-til-statistikbanken/api"},cso:{label:"Central Statistics Office (Ireland)",base:"https://ws.cso.ie/public",doc:"https://github.com/CSOIreland/PxStat/wiki"}};if(state.provider==="pxweb"){var x={finland:"https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin",sweden:"https://api.scb.se/OV0104/v1/doris/en/ssd",unece:"https://w3.unece.org/PXWeb2015/api/v1/en/STAT",iceland:"https://px.hagstofa.is/pxen/api/v1/en",eustat:"https://www.eustat.eus/bankupx/api/v1/es/DB",norway:"https://data.ssb.no/api/pxwebapi/v2",greenland:"https://bank.stat.gl/api/v1/en/Greenland",aland:"https://pxweb.asub.ax/PXWeb/api/v1/en/Statistik",sjv:"https://statistik.sjv.se/PXWeb/api/v1/sv/Jordbruksverkets%20statistikdatabas",swiss:"https://www.pxweb.bfs.admin.ch/api/v1/en",croatia:"https://web.dzs.hr/PxWeb/api/v1/en",latvia:"https://data.stat.gov.lv/api/v1/en/OSP_PUB",macedonia:"https://makstat.stat.gov.mk/PXWeb/api/v1/en/MakStat",sistat:"https://pxweb.stat.si/SiStatData/api/v1/en/Data"};p.pxweb.base=x[state.pxPreset]||x.finland}return p[state.provider]}
+function provider(){var p={idescat:{label:"Idescat",base:"https://api.idescat.cat/taules/v2",doc:"https://www.idescat.cat/dev/api/taules/"},pxweb:{label:"PXWeb",base:"",doc:"https://pxdata.stat.fi/api1.html"},ine:{label:"INE",base:"https://servicios.ine.es/wstempus/js",doc:"https://www.ine.es/OpenAPI/"},eurostat:{label:"Eurostat",base:"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0",doc:"https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/"},istac:{label:"Instituto Canario de Estadística (ISTAC)",base:"https://datos.canarias.es/api/estadisticas",doc:"https://www.gobiernodecanarias.org/istac/datos-abiertos/documentacion-api/"},icane:{label:"Instituto Cántabro de Estadística (ICANE)",base:"https://datos.icane.es/api/3/action",doc:"https://datos.icane.es/about"},ige:{label:"Instituto Galego de Estatística (IGE)",base:"https://www.ige.gal/igebdt/igeapi",doc:"https://www.ige.gal/web/mostrar_paxina.jsp?idioma=es&paxina=004015"},nomis:{label:"UK - Office for National Statistics (ONS)",base:"https://www.nomisweb.co.uk/api/v01",doc:"https://www.nomisweb.co.uk/api/v01/help"},dst:{label:"Statistics Denmark",base:"https://api.statbank.dk/v1",doc:"https://www.dst.dk/en/Statistik/hjaelp-til-statistikbanken/api"},cso:{label:"Central Statistics Office (Ireland)",base:"https://ws.cso.ie/public",doc:"https://github.com/CSOIreland/PxStat/wiki"},nisra:{label:"Northern Ireland Statistics and Research Agency (NISRA)",base:"https://ws-data.nisra.gov.uk/public",doc:"https://data.nisra.gov.uk/guide.html"}};if(state.provider==="pxweb"){var x={finland:"https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin",sweden:"https://api.scb.se/OV0104/v1/doris/en/ssd",unece:"https://w3.unece.org/PXWeb2015/api/v1/en/STAT",iceland:"https://px.hagstofa.is/pxen/api/v1/en",eustat:"https://www.eustat.eus/bankupx/api/v1/es/DB",norway:"https://data.ssb.no/api/pxwebapi/v2",greenland:"https://bank.stat.gl/api/v1/en/Greenland",aland:"https://pxweb.asub.ax/PXWeb/api/v1/en/Statistik",sjv:"https://statistik.sjv.se/PXWeb/api/v1/sv/Jordbruksverkets%20statistikdatabas",swiss:"https://www.pxweb.bfs.admin.ch/api/v1/en",croatia:"https://web.dzs.hr/PxWeb/api/v1/en",latvia:"https://data.stat.gov.lv/api/v1/en/OSP_PUB",macedonia:"https://makstat.stat.gov.mk/PXWeb/api/v1/en/MakStat",sistat:"https://pxweb.stat.si/SiStatData/api/v1/en/Data"};p.pxweb.base=x[state.pxPreset]||x.finland}return p[state.provider]}
 function jsonstatCats(ds,id){var c=ds.dimension&&ds.dimension[id]&&ds.dimension[id].category||{},lab=c.label&&typeof c.label==="object"?c.label:{};if(Array.isArray(c.index))return c.index.map(function(code,i){return{code:String(code),label:String(lab[code]==null?code:lab[code]),index:i}});if(c.index&&typeof c.index==="object")return Object.keys(c.index).map(function(code){return{code:String(code),label:String(lab[code]==null?code:lab[code]),index:Number(c.index[code])}}).sort(function(x,y){return x.index-y.index});return Object.keys(lab).map(function(code,i){return{code:String(code),label:String(lab[code]),index:i}})}
 function dims(ds){return(ds&&Array.isArray(ds.id)?ds.id:[]).filter(function(id){return id!=null&&String(id)!==""}).map(function(id){var d=ds&&ds.dimension&&ds.dimension[id]||{};return{id:String(id),label:d.label||id,role:d.extension&&d.extension.role||d.role||"",categories:jsonstatCats(ds,String(id))}})}
 function temporal(d){
@@ -390,7 +390,7 @@ function collection(d){
 }
 function clearQueryView(){state.pivot={rows:[],columns:[]};state.lastData=null;state.viz=null;state.filters.clear();$("filters").innerHTML="";$("results").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';if($("pivotBuilder"))$("pivotBuilder").innerHTML='<div class="empty">Selecciona una taula i fes la consulta.</div>';if($("vizPanel")){var vs=$("vizStatus");if(vs)vs.textContent="";var vc=$("vizChart");if(vc)vc.innerHTML="";var vk=$("vizControls");if(vk)vk.innerHTML="";}if($("tabPyramid")){$("tabPyramid").hidden=true;$("tabPyramid").classList.remove("active")}if($("populationPyramid")){$("populationPyramid").hidden=true;$("populationPyramid").innerHTML=""}$("exportCsv").disabled=true;$("exportXlsx").disabled=true;$("addToCart").disabled=true;$("resultCount").textContent="";if($("temporalOrderWrap"))$("temporalOrderWrap").hidden=true;if($("cellInfo")){$("cellInfo").hidden=true;$("cellInfo").innerHTML=""}setResultTab("data")}
 function clearBelow(keepStat){state.pivot={rows:[],columns:[]};if(state.provider==="ine")ineClearNavigation();if(!keepStat)fill($("stat"),[]);["concept","cross","node","table","geo"].forEach(resetSelect);eurostatClearLevels();state.metadata=null;clearQueryView();$("query").disabled=true;$("tableInfo").hidden=true;$("cellInfo").hidden=true}
-function setLabels(){var p=state.provider,ls=p==="idescat"?["Organisme","Operació estadística","Tema","Encreuament","Entrada","Taula","Geografia"]:p==="istac"?["Organisme","Tema","Operació estadística","Taula","—","—"]:p==="pxweb"&&state.pxPreset==="sweden"?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Taula","Geografia"]:p==="pxweb"&&state.pxPreset==="norway"?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Nivell 4","Geografia"]:p==="pxweb"&&state.pxPreset==="sistat"?["Organisme","Taula","","","","Geografia"]:p==="pxweb"&&state.pxPreset?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Taula","Geografia"]:p==="pxweb"?["Organisme","—","","","",""]:p==="ine"?["Organisme","Grup temàtic","","","","",""]:p==="nomis"?["Organisme","Grup temàtic","Dataset","","",""]:p==="dst"?["Organisme","Tema","Taula","","",""]:p==="cso"?["Organisme","Tema","Subjecte","Producte","Taula",""]:p==="ige"?["Organisme","Grup temàtic","Tema","Taula","—","—"]:["Organisme","Grup temàtic","Tema","Estadística","—","—"];var l=document.querySelectorAll("#step2 > .grid > label");var o1=document.querySelector("#step1 label:nth-child(1)");if(o1&&o1.firstChild)o1.firstChild.textContent=ls[0]+" ";l.forEach(function(x,i){if(x.firstChild&&ls[i+1]!=null)x.firstChild.textContent=ls[i+1]+" "})}
+function setLabels(){var p=state.provider,ls=p==="idescat"?["Organisme","Operació estadística","Tema","Encreuament","Entrada","Taula","Geografia"]:p==="istac"?["Organisme","Tema","Operació estadística","Taula","—","—"]:p==="pxweb"&&state.pxPreset==="sweden"?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Taula","Geografia"]:p==="pxweb"&&state.pxPreset==="norway"?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Nivell 4","Geografia"]:p==="pxweb"&&state.pxPreset==="sistat"?["Organisme","Taula","","","","Geografia"]:p==="pxweb"&&state.pxPreset?["Organisme","Grup temàtic","Nivell 2","Nivell 3","Taula","Geografia"]:p==="pxweb"?["Organisme","—","","","",""]:p==="ine"?["Organisme","Grup temàtic","","","","",""]:p==="nomis"?["Organisme","Grup temàtic","Dataset","","",""]:p==="dst"?["Organisme","Tema","Taula","","",""]:p==="cso"?["Organisme","Tema","Subjecte","Producte","Taula",""]:p==="nisra"?["Organisme","Tema","Subtema","Taula","—","—"]:p==="ige"?["Organisme","Grup temàtic","Tema","Taula","—","—"]:["Organisme","Grup temàtic","Tema","Estadística","—","—"];var l=document.querySelectorAll("#step2 > .grid > label");var o1=document.querySelector("#step1 label:nth-child(1)");if(o1&&o1.firstChild)o1.firstChild.textContent=ls[0]+" ";l.forEach(function(x,i){if(x.firstChild&&ls[i+1]!=null)x.firstChild.textContent=ls[i+1]+" "})}
 function recursiveProxyClearFrom(index){
  var box=$("eurostatLevels");if(!box)return;
  Array.from(box.querySelectorAll("[data-recursive-proxy]")).forEach(function(el){
@@ -457,6 +457,7 @@ function setProviderUI(){
      isNomis=state.provider==="nomis",
      isDst=state.provider==="dst",
      isCso=state.provider==="cso",
+     isNisra=state.provider==="nisra",
      isIdescat=state.provider==="idescat",
      isSweden=state.provider==="pxweb"&&state.pxPreset==="sweden",
      isFinland=state.provider==="pxweb"&&state.pxPreset==="finland",
@@ -465,7 +466,7 @@ function setProviderUI(){
      isNorway=state.provider==="pxweb"&&state.pxPreset==="norway",
      isEustat=state.provider==="pxweb"&&state.pxPreset==="eustat",
      isUnece=state.provider==="pxweb"&&state.pxPreset==="unece";
- var isOtherProv=state.provider==="pxweb"||isIstac||isIcane||isIge||isNomis||isDst||isCso;
+ var isOtherProv=state.provider==="pxweb"||isIstac||isIcane||isIge||isNomis||isDst||isCso||isNisra;
 
  if($("provider")&&isOtherProv&&[].slice.call($("provider").options).some(function(o){return o.value==="other"})){
   $("provider").value="other";
@@ -480,6 +481,7 @@ function setProviderUI(){
   else if(isNomis)ov="nomis";
   else if(isDst)ov="dst";
   else if(isCso)ov="cso";
+  else if(isNisra)ov="nisra";
   else if(state.provider==="pxweb"&&state.pxPreset)ov="pxweb:"+state.pxPreset;
   if(ov)$("otherProvider").value=ov;
  }
@@ -497,7 +499,7 @@ function setProviderUI(){
   function hideAll(){labels.forEach(function(l){l.style.display="none"});}
 
   // Navegació només amb #eurostatLevels
-  if(isEuro||isIne||isIstac||isIcane||isIge||isNomis||isDst||isCso){
+  if(isEuro||isIne||isIstac||isIcane||isIge||isNomis||isDst||isCso||isNisra){
    hideAll();
   }else if(isSweden||isFinland||isIceland||isGreenland||isEustat||isNorway||isUnece){
    // PxWeb / SSB: només el selector arrel del grid; la resta va a eurostatLevels o es va revelant
@@ -511,7 +513,7 @@ function setProviderUI(){
   }
  }
  if(euroBox){
-  euroBox.hidden=!(isEuro||isIstac||isIcane||isIge||isNomis||isDst||isCso||isSweden||isFinland||isIceland||isGreenland||isNorway||isUnece||isIne||isEustat);
+  euroBox.hidden=!(isEuro||isIstac||isIcane||isIge||isNomis||isDst||isCso||isNisra||isSweden||isFinland||isIceland||isGreenland||isNorway||isUnece||isIne||isEustat);
  }
 }
 
@@ -555,19 +557,20 @@ function igeAddLevel(items,index,labelText){
  state.igeItems.set("igeLevel"+index,list);
  sel.onchange=async function(){
   clearQueryView();if(!sel.value)return;
-  try{await igeSelectDynamic(index,sel.value)}catch(e){var msg=String(e&&e.message||e);var pre=state.provider==="nomis"?"ONS: ":"IGE: ";if(/^(IGE|ONS):/i.test(msg))pre="";status(pre+msg,"error")}
+  try{await igeSelectDynamic(index,sel.value)}catch(e){var msg=String(e&&e.message||e);var pre=state.provider==="nomis"?"ONS: ":state.provider==="nisra"?"NISRA: ":"IGE: ";if(/^(IGE|ONS|NISRA):/i.test(msg))pre="";status(pre+msg,"error")}
  };
  if(list.length===1){sel.value=list[0].id;sel.onchange()}
 }
 async function igeSelectDynamic(index,val){
  var items=state.igeItems.get("igeLevel"+index)||[],item=items.find(function(x){return String(x.id)===String(val)});
- if(!item)throw new Error(state.provider==="nomis"?"ONS: element no trobat.":(state.provider==="dst"?"Statistics Denmark: element no trobat.":(state.provider==="cso"?"CSO Ireland: element no trobat.":"No s'ha trobat l'element seleccionat de l'IGE.")));
+ if(!item)throw new Error(state.provider==="nomis"?"ONS: element no trobat.":(state.provider==="dst"?"Statistics Denmark: element no trobat.":(state.provider==="cso"?"CSO Ireland: element no trobat.":(state.provider==="nisra"?"NISRA: element no trobat.":"No s'ha trobat l'element seleccionat de l'IGE."))));
  var box=$("eurostatLevels");
  if(box)Array.from(box.querySelectorAll("[data-ige-level]")).forEach(function(l){if(Number(l.dataset.igeLevel)>index)l.remove()});
  state.igePath=state.igePath.slice(0,index+1);state.igePath[index]=item.id;
  if(/^nomis-/.test(String(item.type||""))){await nomisSelectFromLevel(index,val);return}
  if(/^dst-/.test(String(item.type||""))){await dstSelectFromLevel(index,val);return}
  if(/^cso-/.test(String(item.type||""))){await csoSelectFromLevel(index,val);return}
+ if(/^nisra-/.test(String(item.type||""))){await nisraSelectFromLevel(index,val);return}
  if(item.type==="table"){await igeSelectTable(item);return}
  if(item.type==="ige-indicator"||item.type==="ige-series"){await igeSelectIndiOrSeries(item);return}
  if(item.type==="ige-mode"){
@@ -868,6 +871,7 @@ else out=a(await fetchJson(c.base)).map(function(x){var id=String(f(x,"id","dbid
  else if(state.provider==="nomis"){state.pxPreset="";hideStatSelector(true);await nomisSelectRoot();setProviderUI();status("")}
  else if(state.provider==="dst"){hideStatSelector(true);await dstSelectRoot();setProviderUI();status("")}
  else if(state.provider==="cso"){hideStatSelector(true);await csoSelectRoot();setProviderUI();status("")}
+ else if(state.provider==="nisra"){hideStatSelector(true);await nisraSelectRoot();setProviderUI();status("")}
  else if(state.provider==="idescat"){hideStatSelector(false);if(typeof eurostatClearLevels==="function")eurostatClearLevels();updateIdescatLevelVisibility()}
  else if(state.pxPreset==="sistat"){hideStatSelector(true);try{await sistatMenuStart();status("")}catch(e){hideStatSelector(false);status("SiStat: no s'ha pogut carregar el menú temàtic del web. "+(e&&e.message?e.message:String(e)),"error")}}
  else if(state.pxPreset==="eustat"){hideStatSelector(true);recursiveProxyStart("eustat")}
@@ -1342,6 +1346,7 @@ async function runQuery(){
   else if(state.provider==="nomis"){var nq=await nomisQuery(selectedFilters());ds=nq.data;state.lastQueryUrl=nq.url}
   else if(state.provider==="dst"){var dq=await dstQuery(selectedFilters());ds=dq.data;state.lastQueryUrl=dq.url}
   else if(state.provider==="cso"){var cq=await csoQuery(selectedFilters());ds=cq.data;state.lastQueryUrl=cq.url}
+  else if(state.provider==="nisra"){var nq2=await nisraQuery(selectedFilters());ds=nq2.data;state.lastQueryUrl=nq2.url}
   else if(state.provider==="pxweb"){
    var query={query:[],response:{format:["eustat","swiss","sistat"].indexOf(state.pxPreset)>=0?"json-stat":"json-stat2"}};
    dims(state.metadata).forEach(function(d){
@@ -1993,6 +1998,7 @@ function bind(){
  else if(v==="ige"){state.provider="ige";state.pxPreset=""}
  else if(v==="dst"){state.provider="dst";state.pxPreset=""}
  else if(v==="cso"){state.provider="cso";state.pxPreset=""}
+ else if(v==="nisra"){state.provider="nisra";state.pxPreset=""}
  else if(v.indexOf("pxweb:")===0){state.provider="pxweb";state.pxPreset=v.slice(6)}
  else{state.provider="pxweb";state.pxPreset=v.indexOf("pxweb:")===0?v.slice(6):v}
  state.requestToken++;clearBelow();state.selected.stat="";fill($("stat"),[]);$("stat").disabled=true;
@@ -6257,6 +6263,79 @@ async function csoQuery(filters){
  return{data:data,url:url};
 }
 
+/* ===== providers/nisra.js ===== */
+var NISRA_API="https://ws-data.nisra.gov.uk/public";
+async function nisraRest(path){
+ var url=NISRA_API+"/api.restful/"+String(path||"").replace(/^\//,"");
+ var r=await fetch(url,{headers:{"Accept":"application/json"},cache:"no-store"});
+ if(!r.ok)throw new Error("NISRA: HTTP "+r.status+" · "+url);
+ return r.json();
+}
+async function nisraRpc(method,params){
+ var url=NISRA_API+"/api.jsonrpc",body={jsonrpc:"2.0",method:method,params:params||{},id:String(Date.now())};
+ var r=await fetch(url,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
+ if(!r.ok)throw new Error("NISRA: HTTP "+r.status+" · "+url);
+ var j=await r.json();if(j&&j.error)throw new Error("NISRA: "+(j.error.message||JSON.stringify(j.error)));
+ return j&&j.result;
+}
+function nisraItems(){return state.nisraCatalogue||[]}
+function nisraSelectRoot(){
+ var box=$("eurostatLevels");if(box){box.innerHTML="";box.hidden=false;box.style.display="grid"}
+ if(typeof igeClearLevels==="function")igeClearLevels();else if(state.igeItems&&state.igeItems.clear)state.igeItems.clear();
+ hideStatSelector(true);status("Carregant taules NISRA…");
+ return nisraRest("PxStat.Data.Cube_API.ReadCollection/1900-01-01/en").then(function(collection){
+  var raw=collection&&collection.link&&collection.link.item;
+  if(!Array.isArray(raw)||!raw.length)throw new Error("NISRA: no s'han trobat taules al catàleg.");
+  var seen={},rows=[];
+  raw.forEach(function(x){
+   var ex=x.extension||{},sub=ex.subject||{},prod=ex.product||{},matrix=String(ex.matrix||"").trim();
+   if(!matrix||seen[matrix])return;seen[matrix]=true;
+   rows.push({id:matrix,label:String(x.label||matrix),subjectId:String(sub.code||sub.value||"Other"),subject:String(sub.value||"Other"),productId:String(prod.code||prod.value||"Other"),product:String(prod.value||"Tables")});
+  });
+  state.nisraCatalogue=rows;
+  var topics={};rows.forEach(function(x){topics[x.subjectId]=x.subject});
+  var items=Object.keys(topics).map(function(id){return{id:id,label:topics[id],type:"nisra-topic"}});
+  items.sort(function(a,b){return a.label.localeCompare(b.label,"en")});
+  if(!items.length)throw new Error("NISRA: no s'han trobat temes.");
+  igeAddLevel(items,0,"Tema");if(box){box.hidden=false;box.style.display="grid"}status("");
+ }).catch(function(e){if(/^NISRA:/.test(String(e&&e.message||e)))throw e;throw new Error("NISRA: no s'ha pogut llegir el catàleg PxStat. "+String(e&&e.message||e))});
+}
+async function nisraSelectFromLevel(index,val){
+ var items=state.igeItems.get("igeLevel"+index)||[],item=items.find(function(x){return String(x.id)===String(val)});
+ if(!item)throw new Error("NISRA: element no trobat.");
+ var box=$("eurostatLevels");if(box)Array.from(box.querySelectorAll("[data-ige-level]")).forEach(function(l){if(Number(l.dataset.igeLevel)>index)l.remove()});
+ state.metadata=null;if(typeof clearQueryView==="function")clearQueryView();if($("query"))$("query").disabled=true;if($("tableInfo"))$("tableInfo").hidden=true;if($("cellInfo"))$("cellInfo").hidden=true;
+ var rows=nisraItems(),next=[];
+ if(item.type==="nisra-topic"){
+  var products={};rows.filter(function(x){return x.subjectId===String(item.id)}).forEach(function(x){products[x.productId]=x.product});
+  next=Object.keys(products).map(function(id){return{id:id,label:products[id],type:"nisra-subtopic",subjectId:String(item.id)}});
+  next.sort(function(a,b){return a.label.localeCompare(b.label,"en")});if(!next.length)throw new Error("NISRA: aquest tema no té subtemes.");igeAddLevel(next,index+1,"Subtema");return;
+ }
+ if(item.type==="nisra-subtopic"){
+  next=rows.filter(function(x){return x.subjectId===String(item.subjectId)&&x.productId===String(item.id)}).map(function(x){return{id:x.id,label:x.label,type:"nisra-table"}});
+  next.sort(function(a,b){return a.label.localeCompare(b.label,"en")});if(!next.length)throw new Error("NISRA: aquest subtema no té taules.");igeAddLevel(next,index+1,"Taula");return;
+ }
+ if(item.type==="nisra-table"){await nisraSelectTable(item.id,item.label);return;}
+ throw new Error("NISRA: tipus de navegació desconegut.");
+}
+async function nisraSelectTable(matrix,label){
+ status("Carregant metadades…");var ds=await nisraRest("PxStat.Data.Cube_API.ReadMetadata/"+encodeURIComponent(matrix)+"/en");
+ if(ds&&ds.dataset&&!ds.dimension)ds=ds.dataset;
+ if(!ds||!ds.dimension)throw new Error("NISRA: metadades buides per a "+matrix+".");
+ var ids=[],sizes=[];Object.keys(ds.dimension).forEach(function(k){if(k==="id"||k==="size"||k==="role")return;var cat=ds.dimension[k]&&ds.dimension[k].category;if(!cat)return;ids.push(k);var n=Array.isArray(cat.index)?cat.index.length:cat.index&&typeof cat.index==="object"?Object.keys(cat.index).length:cat.label&&typeof cat.label==="object"?Object.keys(cat.label).length:0;sizes.push(n||1)});
+ if(!Array.isArray(ds.id))ds.id=ids;if(!ds.size)ds.size=sizes;if(!ds.version)ds.version="2.0";if(!ds.class)ds.class="dataset";if(!ds.label)ds.label=label||matrix;
+ state.selected.table=String(matrix);state.selected.node=String(matrix);state.selected.stat=String(matrix);state.metadata=ds;renderMetadata(ds);
+ $("tableInfo").hidden=false;$("tableInfo").innerHTML="<strong>Taula:</strong> "+esc(ds.label||label||matrix)+" <code>"+esc(matrix)+"</code>"+"<span class=\"path\">"+esc(NISRA_API+"/api.restful/PxStat.Data.Cube_API.ReadMetadata/"+matrix+"/en")+"</span><p>Source: NISRA · PxStat.</p>";
+ $("query").disabled=false;status("");
+}
+async function nisraQuery(filters){
+ var matrix=state.selected.table;if(!matrix)throw new Error("NISRA: no s'ha seleccionat cap taula.");filters=filters||selectedFilters();
+ var dim={},idOrder=[];dims(state.metadata).forEach(function(d){var all=(d.categories||[]).map(function(c){return String(c.code)}),selected=filters[d.id]?Array.from(filters[d.id]||[]).map(String):state.filters&&state.filters.has(d.id)?Array.from(state.filters.get(d.id)||[]).map(String):[];if(!selected.length)selected=all.slice();if(selected.length&&selected.length<all.length){dim[d.id]={category:{index:selected}};idOrder.push(d.id)}});
+ var url=NISRA_API+"/api.restful/PxStat.Data.Cube_API.ReadDataset/"+encodeURIComponent(matrix)+"/JSON-stat/2.0/en",data;
+ if(idOrder.length){var body={jsonrpc:"2.0",method:"PxStat.Data.Cube_API.ReadDataset",params:{class:"query",id:idOrder,dimension:dim,extension:{pivot:null,codes:false,language:{code:"en"},format:{type:"JSON-stat",version:"2.0"},matrix:String(matrix)},version:"2.0"},id:String(Date.now())};var r=await fetch(NISRA_API+"/api.jsonrpc",{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});if(!r.ok)throw new Error("NISRA: HTTP "+r.status+" en consultar dades.");var j=await r.json();if(j&&j.error)throw new Error("NISRA: "+(j.error.message||JSON.stringify(j.error)));data=j&&j.result;url=NISRA_API+"/api.jsonrpc · "+matrix;}else data=await nisraRest("PxStat.Data.Cube_API.ReadDataset/"+encodeURIComponent(matrix)+"/JSON-stat/2.0/en");
+ if(data&&data.dataset&&!data.dimension)data=data.dataset;if(data&&data.dimension&&!data.version)data.version="2.0";if(data&&!data.class)data.class="dataset";if(!data||(!data.dimension&&data.value==null))throw new Error("NISRA: resposta de dades buida.");return{data:data,url:url};
+}
+
 /* ===== app-boot.js ===== */
 /* Boot — carregar després de core + tots els providers */
 
@@ -7948,4 +8027,4 @@ function drawLineHtml(builtObj,palette){
 }
 
 
-(async function(){bind();renderCart();var q=new URLSearchParams(location.search);state.provider=q.get("provider")||"idescat";if(state.provider==="ons")state.provider="nomis";state.pxPreset=q.get("px")||(state.provider==="pxweb"?"finland":"");$("provider").value=(state.provider==="pxweb"||state.provider==="istac"||state.provider==="icane"||state.provider==="ige"||state.provider==="nomis"||state.provider==="dst"||state.provider==="cso")?"other":state.provider;$("otherProvider").value=state.provider==="istac"?"istac":state.provider==="icane"?"icane":state.provider==="ige"?"ige":state.provider==="nomis"?"nomis":state.provider==="dst"?"dst":state.provider==="cso"?"cso":(state.provider==="pxweb"&&state.pxPreset?"pxweb:"+state.pxPreset:"");setProviderUI();try{await loadStats()}catch(e){status(e.message,"error")}})();
+(async function(){bind();renderCart();var q=new URLSearchParams(location.search);state.provider=q.get("provider")||"idescat";if(state.provider==="ons")state.provider="nomis";state.pxPreset=q.get("px")||(state.provider==="pxweb"?"finland":"");$("provider").value=(state.provider==="pxweb"||state.provider==="istac"||state.provider==="icane"||state.provider==="ige"||state.provider==="nomis"||state.provider==="dst"||state.provider==="cso"||state.provider==="nisra")?"other":state.provider;$("otherProvider").value=state.provider==="istac"?"istac":state.provider==="icane"?"icane":state.provider==="ige"?"ige":state.provider==="nomis"?"nomis":state.provider==="dst"?"dst":state.provider==="cso"?"cso":state.provider==="nisra"?"nisra":(state.provider==="pxweb"&&state.pxPreset?"pxweb:"+state.pxPreset:"");setProviderUI();try{await loadStats()}catch(e){status(e.message,"error")}})();
